@@ -2284,6 +2284,42 @@
             .po-team .team-avatar { width: 24px; height: 24px; }
         }
 
+        /* ---------- Lineup Advisor ---------- */
+        .adv-facts { margin-top: 4px; }
+        .adv-verdict { margin: 14px 0 8px; }
+        .adv-verdict.good strong { color: var(--matsu); }
+        .adv-moves { list-style: none; margin: 0 0 14px; padding: 0; }
+        .adv-moves li { padding: 9px 0; border-bottom: 1px dashed var(--line); line-height: 1.5; }
+        .adv-in, .adv-out { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+        .adv-in { color: var(--matsu); margin-right: 4px; }
+        .adv-out { color: var(--sumi-soft); margin: 0 4px; }
+        .adv-meta { color: var(--sumi-soft); font-size: 0.82rem; }
+        .adv-gain { color: var(--matsu); font-weight: 700; margin-left: 6px; white-space: nowrap; }
+        .adv-flag { display: inline-block; font-size: 0.68rem; font-weight: 700; padding: 1px 6px; border-radius: 3px; margin-left: 6px; vertical-align: 1px; }
+        .adv-flag.bad { background: var(--shu); color: var(--card); }
+        .adv-flag.warn { background: var(--kin); color: var(--sumi); }
+        .adv-flag.lock { background: var(--washi-deep); color: var(--sumi-soft); }
+        .adv-flags { margin: 6px 0 14px; padding: 10px 14px; background: rgba(179, 54, 43, 0.06); border-left: 4px solid var(--shu); border-radius: 4px; }
+        .adv-flags.opp { background: rgba(45, 62, 92, 0.06); border-left-color: var(--ai); }
+        .adv-flags h3 { margin-top: 0; }
+        .adv-flags ul { margin: 0; padding-left: 18px; }
+        .adv-table { display: flex; flex-direction: column; margin-bottom: 14px; }
+        .adv-row { display: grid; grid-template-columns: 44px minmax(0, 1.2fr) 56px minmax(0, 1fr); align-items: center; gap: 10px; padding: 7px 4px; border-bottom: 1px dashed var(--line); }
+        .adv-row.changed { background: rgba(61, 107, 76, 0.07); }
+        .adv-player, .adv-best { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .adv-name { font-weight: 500; margin-right: 6px; }
+        .adv-pts { text-align: right; font-family: var(--font-display); font-weight: 800; font-variant-numeric: tabular-nums; }
+        .adv-pts small { display: block; font-family: var(--font-body); font-size: 0.64rem; color: var(--shu); font-weight: 700; }
+        .adv-arrow { color: var(--matsu); font-weight: 700; margin-right: 4px; }
+        .adv-best strong { color: var(--matsu); margin-left: 4px; }
+        .adv-keep { color: var(--line); }
+        @media (max-width: 640px) {
+            .adv-row { grid-template-columns: 40px minmax(0, 1fr) 48px; }
+            .adv-best { grid-column: 2 / -1; font-size: 0.86rem; }
+            .adv-row:not(.changed) .adv-best { display: none; }
+            .adv-player .adv-meta { display: none; }
+        }
+
         .map-quiet {
             color: var(--sumi-soft);
             font-size: 0.88rem;
@@ -4846,6 +4882,7 @@
             tradeMachine = { a: null, b: null, sendA: new Set(), sendB: new Set(), take: null };
             requestCache = {};
             potOddsCache = null;
+            advisorCache = null;
             doorsData = null;
             mapHistory = null;
             if (mapTimer) { clearInterval(mapTimer); mapTimer = null; }
@@ -6962,6 +6999,12 @@
                 </div>
                 
                 <div class="stat-section">
+                    <h2 class="section-title">Lineup Advisor</h2>
+                    <p class="section-note">Start/sit help for this week from Sleeper's projections. Pick any team above to scout them.</p>
+                    <div id="lineupAdvisor"><div class="loading"><div class="spinner"></div><p>Loading this week's projections...</p></div></div>
+                </div>
+
+                <div class="stat-section">
                     <h2 class="section-title">Position Grades</h2>
                     <p class="section-note">Starters' value this season at each position, ranked against the league (QB counts two for superflex, RB and WR three, TE one).</p>
                     <ul class="grades-grid">${gradeCards}</ul>
@@ -7007,6 +7050,7 @@
                 </div>
             `;
             loadValueChanges();
+            loadLineupAdvisor();
             if (tradeMachine.a !== team.userId) tradeMachine = { a: team.userId, b: null, sendA: new Set(), sendB: new Set(), take: null };
             renderTradeMachine();
             
@@ -10297,6 +10341,224 @@
                 title: champ ? `${champ.name} take the crown` : 'The Road to Kyoto',
                 stamp: '覇', sizes: ['story'], buddy: quote, blocks
             };
+        }
+
+        // ==================== LINEUP ADVISOR ====================
+        //
+        // This week's start/sit help for the team being scouted: Sleeper's weekly player projections scored with this
+        // league's own scoring settings, injury and bye flags, the best legal lineup, the projected matchup and free
+        // agents who would outscore a starter.
+
+        let advisorCache = null;   // { key, at, week, proj, matchups, league }
+        const ADVISOR_TTL = 5 * 60 * 1000;
+        const ADVISOR_OUT = ['Out', 'IR', 'PUP', 'Sus', 'NA', 'DNR', 'COV'];
+
+        async function fetchAdvisorWeek() {
+            const leagueId = sessionStorage.getItem('leagueId');
+            const [state, league] = await Promise.all([fetch('https://api.sleeper.app/v1/state/nfl').then(r => r.json()), fetchLeague(leagueId)]);
+            const week = state.week;
+            if (league.status !== 'in_season' || String(state.season) !== String(league.season) || state.season_type !== 'regular' || !week || week > 18) return null;
+            const key = `${leagueId}:${state.season}:${week}`;
+            if (advisorCache?.key === key && Date.now() - advisorCache.at < ADVISOR_TTL) return advisorCache;
+            const positions = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF'].map(p => `position%5B%5D=${p}`).join('&');
+            const [proj, matchups] = await Promise.all([
+                fetch(`https://api.sleeper.app/projections/nfl/${state.season}/${week}?season_type=regular&${positions}`).then(r => {
+                    if (!r.ok) throw new Error('Projections are unavailable right now');
+                    return r.json();
+                }),
+                fetch(`https://api.sleeper.app/v1/league/${leagueId}/matchups/${week}`).then(r => (r.ok ? r.json() : []))
+            ]);
+            if (week >= (league.settings.playoff_week_start || 15)) {
+                const [winners, losers] = await Promise.all([fetchPlayoffBracket(leagueId), fetchLosersPlayoffBracket(leagueId)]);
+                repairPlayoffPairings(matchups, week, league, winners, losers);
+            }
+            // Projected points in this league's scoring (falls back to Sleeper's half-PPR number)
+            const scoring = league.scoring_settings || {};
+            const byPlayer = {};
+            const teamsPlaying = new Set();
+            proj.forEach(row => {
+                if (row.team) teamsPlaying.add(row.team);
+                const stats = row.stats || {};
+                let pts = 0, used = false;
+                Object.entries(stats).forEach(([k, v]) => { if (scoring[k] != null && typeof v === 'number') { pts += v * scoring[k]; used = true; } });
+                if (!used) pts = stats.pts_half_ppr ?? stats.pts_ppr ?? 0;
+                byPlayer[row.player_id] = { pts: Math.max(0, pts), opponent: row.opponent || null, team: row.team || null };
+            });
+            advisorCache = { key, at: Date.now(), week, league, proj: byPlayer, teamsPlaying, matchups };
+            return advisorCache;
+        }
+
+        // One player's outlook this week
+        function advisorPlayer(id, wk, players, livePoints) {
+            const p = players[id] || {};
+            const position = p.position || (isNaN(id) ? 'DEF' : '?');
+            const team = p.team || (position === 'DEF' ? id : null);
+            const row = wk.proj[id];
+            const status = p.injury_status || null;
+            const bye = !!team && wk.teamsPlaying.size > 0 && !wk.teamsPlaying.has(team);
+            let pts = row?.pts ?? 0;
+            if (bye || (status && ADVISOR_OUT.includes(status))) pts = 0;
+            else if (status === 'Doubtful') pts *= 0.3;
+            const locked = livePoints != null && livePoints !== 0;   // already playing: can't be moved
+            const name = position === 'DEF' ? `${p.last_name || id} D/ST` : p.first_name ? `${p.first_name} ${p.last_name}` : id;
+            return { id, name, position, team: team || 'FA', opponent: row?.opponent || null, pts, raw: row?.pts ?? 0, status, bye, locked, live: livePoints || 0 };
+        }
+
+        // Fill every starting slot: locked players stay put, then the most restrictive slots pick first
+        function advisorBestLineup(slots, pool, current) {
+            const lineup = slots.map(() => null);
+            const used = new Set();
+            slots.forEach((slot, i) => {
+                const p = current[i];
+                if (p && p.locked) { lineup[i] = p; used.add(p.id); }
+            });
+            const order = slots.map((slot, i) => i).filter(i => !lineup[i])
+                .sort((a, b) => (SLOT_ELIGIBLE[slots[a]]?.length || 9) - (SLOT_ELIGIBLE[slots[b]]?.length || 9));
+            const free = pool.filter(p => !used.has(p.id) && !p.locked).sort((a, b) => b.pts - a.pts);
+            order.forEach(i => {
+                const ok = SLOT_ELIGIBLE[slots[i]] || [];
+                const pick = free.find(p => !used.has(p.id) && ok.includes(p.position));
+                if (pick) { lineup[i] = pick; used.add(pick.id); }
+            });
+            // Same players, fewest changes: anyone already starting keeps their slot, newcomers fill the rest
+            const chosen = new Set(lineup.filter(Boolean).map(p => p.id));
+            const stable = slots.map((slot, i) => (current[i] && chosen.has(current[i].id) ? current[i] : null));
+            const placed = new Set(stable.filter(Boolean).map(p => p.id));
+            const rest = lineup.filter(p => p && !placed.has(p.id)).sort((a, b) => b.pts - a.pts);
+            const open = slots.map((slot, i) => i).filter(i => !stable[i])
+                .sort((a, b) => (SLOT_ELIGIBLE[slots[a]]?.length || 9) - (SLOT_ELIGIBLE[slots[b]]?.length || 9));
+            for (const i of open) {
+                const pick = rest.find(p => !placed.has(p.id) && (SLOT_ELIGIBLE[slots[i]] || []).includes(p.position));
+                if (pick) { stable[i] = pick; placed.add(pick.id); }
+            }
+            return placed.size === chosen.size ? stable : lineup;
+        }
+
+        async function loadLineupAdvisor() {
+            const target = document.getElementById('lineupAdvisor');
+            const section = target?.closest('.stat-section');
+            if (!target || !warRoomData) return;
+            const teamId = warRoomTeam;
+            let wk;
+            try {
+                wk = await fetchAdvisorWeek();
+            } catch (error) {
+                console.error('Lineup advisor error:', error);
+                target.innerHTML = `<p class="section-note">Couldn't load this week's projections: ${escapeHTML(error.message)}</p>`;
+                return;
+            }
+            if (warRoomTeam !== teamId || !document.getElementById('lineupAdvisor')) return;   // picker changed meanwhile
+            if (!wk) { if (section) section.hidden = true; return; }
+            if (section) section.hidden = false;
+            target.innerHTML = renderLineupAdvisor(wk, teamId);
+        }
+
+        function renderLineupAdvisor(wk, teamId) {
+            const data = warRoomData;
+            const players = data.players;
+            const slots = (wk.league.roster_positions || []).filter(p => !['BN', 'IR', 'TAXI'].includes(p));
+            const team = data.teams.find(t => t.userId === teamId);
+            const me = wk.matchups.find(m => m.roster_id === team.rosterId);
+            if (!me) return '<p class="section-note">This team has no game this week.</p>';
+            const opp = me.matchup_id != null ? wk.matchups.find(m => m.matchup_id === me.matchup_id && m.roster_id !== me.roster_id) : null;
+            const oppTeam = opp ? data.teams.find(t => t.rosterId === opp.roster_id) : null;
+            const f1 = n => n.toFixed(1);
+
+            const side = m => {
+                const live = m.players_points || {};
+                const current = (m.starters || []).slice(0, slots.length).map(id => (id && id !== '0' ? advisorPlayer(id, wk, players, live[id]) : null));
+                const reserved = new Set([...(data.teams.find(t => t.rosterId === m.roster_id)?.roster || []).filter(p => p.unavailable).map(p => p.id)]);
+                const pool = (m.players || []).filter(id => !reserved.has(id)).map(id => advisorPlayer(id, wk, players, live[id]));
+                const best = advisorBestLineup(slots, pool, current);
+                const total = list => list.reduce((s, p) => s + (p ? (p.locked ? p.live + 0 : p.pts) : 0), 0);
+                return { current, best, pool, now: total(current), opt: total(best) };
+            };
+            const mine = side(me);
+            const theirs = opp ? side(opp) : null;
+            const sd = Math.SQRT2 * POT_SIM.weekSd;
+            const chance = (a, b) => normalCdf((a - b) / sd);
+
+            // Start/sit moves: who comes in, who goes out
+            const curIds = new Set(mine.current.filter(Boolean).map(p => p.id));
+            const bestIds = new Set(mine.best.filter(Boolean).map(p => p.id));
+            const ins = mine.best.filter(p => p && !curIds.has(p.id)).sort((a, b) => b.pts - a.pts);
+            const outs = mine.current.filter(p => p && !bestIds.has(p.id)).sort((a, b) => a.pts - b.pts);
+            const emptySlots = mine.current.filter(p => !p).length;
+            const moves = ins.map((p, i) => ({ in: p, out: outs[i] || null }));
+
+            const flag = p => {
+                if (!p) return '';
+                if (p.bye) return '<span class="adv-flag bad">Bye</span>';
+                if (p.status && ADVISOR_OUT.includes(p.status)) return `<span class="adv-flag bad">${escapeHTML(p.status)}</span>`;
+                if (p.status === 'Doubtful') return '<span class="adv-flag bad">Doubtful</span>';
+                if (p.status === 'Questionable') return '<span class="adv-flag warn">Q</span>';
+                if (p.locked) return '<span class="adv-flag lock">Playing</span>';
+                return '';
+            };
+            const risky = p => p && (p.bye || p.status === 'Doubtful' || (p.status && ADVISOR_OUT.includes(p.status)));
+            const redFlags = mine.current.map((p, i) => ({ p, slot: slots[i] })).filter(x => !x.p || risky(x.p) || x.p.status === 'Questionable');
+            const oppFlags = theirs ? theirs.current.map((p, i) => ({ p, slot: slots[i] })).filter(x => !x.p || risky(x.p)) : [];
+            const vs = p => (p.opponent ? `${p.team} vs ${p.opponent}` : p.team);
+
+            // Free agents who'd beat the weakest starter they could replace
+            const rostered = new Set(data.teams.flatMap(t => t.roster.map(p => p.id)));
+            const pickups = [];
+            Object.entries(wk.proj).forEach(([id, row]) => {
+                if (rostered.has(id) || row.pts < 4) return;
+                const p = advisorPlayer(id, wk, players, null);
+                if (p.pts <= 0 || p.status === 'Questionable') return;
+                let worst = null;
+                mine.best.forEach((s, i) => {
+                    if (!s || s.locked || !(SLOT_ELIGIBLE[slots[i]] || []).includes(p.position)) return;
+                    if (!worst || s.pts < worst.pts) worst = s;
+                });
+                if (!mine.best.every(Boolean)) worst = worst || { name: 'an empty slot', pts: 0 };
+                if (worst && p.pts - worst.pts >= 1.5) pickups.push({ p, worst, gain: p.pts - worst.pts });
+            });
+            pickups.sort((a, b) => b.gain - a.gain);
+
+            const winNow = theirs ? chance(mine.now, theirs.now) : null;
+            const winBest = theirs ? chance(mine.opt, theirs.now) : null;
+            const gain = mine.opt - mine.now;
+            const isYou = teamId === JSON.parse(sessionStorage.getItem('sleeperUser') || '{}').user_id;
+            const who = isYou ? 'You' : escapeHTML(team.name);
+
+            const verdict = gain < 0.5 && !redFlags.length
+                ? `<p class="adv-verdict good"><strong>Lineup's set.</strong> ${isYou ? 'Your' : 'Their'} starters are already the best ${isYou ? 'you' : 'they'} can field this week.</p>`
+                : `<p class="adv-verdict"><strong>${gain >= 0.5 ? `+${f1(gain)} projected points on the table.` : 'Check the red flags.'}</strong> ${moves.length ? 'Make these moves before kickoff:' : ''}</p>`;
+
+            const lineupRows = slots.map((slot, i) => {
+                const cur = mine.current[i], best = mine.best[i];
+                const changed = (cur?.id || null) !== (best?.id || null);
+                const cell = p => (p ? `<span class="adv-name">${escapeHTML(p.name)}</span><span class="adv-meta">${escapeHTML(vs(p))}</span>` : '<span class="adv-name roster-empty">Empty</span>');
+                return `
+                    <div class="adv-row ${changed ? 'changed' : ''}">
+                        <span class="roster-slot pos-${(SLOT_LABELS[slot] || slot).toLowerCase()}">${SLOT_LABELS[slot] || slot}</span>
+                        <span class="adv-player">${cell(cur)} ${flag(cur)}</span>
+                        <span class="adv-pts">${cur ? (cur.locked ? `${f1(cur.live)}<small>live</small>` : f1(cur.pts)) : '–'}</span>
+                        <span class="adv-best">${changed ? `<span class="adv-arrow">→</span> ${cell(best)} <strong>${best ? f1(best.pts) : ''}</strong>` : '<span class="adv-keep">✓</span>'}</span>
+                    </div>`;
+            }).join('');
+
+            return `
+                <div class="race-facts adv-facts">
+                    <div><span class="race-fact-value">${f1(mine.now)}</span><span class="race-fact-label">Projected as set</span></div>
+                    <div><span class="race-fact-value">${f1(mine.opt)}</span><span class="race-fact-label">Best lineup</span></div>
+                    ${theirs ? `<div><span class="race-fact-value">${f1(theirs.now)}</span><span class="race-fact-label">${escapeHTML(oppTeam?.name || 'Opponent')}</span></div>
+                    <div><span class="race-fact-value">${Math.round(winBest * 100)}%</span><span class="race-fact-label">Win chance with the best lineup${Math.round(winNow * 100) !== Math.round(winBest * 100) ? ` (${Math.round(winNow * 100)}% as set)` : ''}</span></div>` : '<div><span class="race-fact-value">–</span><span class="race-fact-label">No opponent this week</span></div>'}
+                </div>
+                ${verdict}
+                ${moves.length ? `<ul class="adv-moves">${moves.map(m => `
+                    <li><span class="adv-in">Start</span> <strong>${escapeHTML(m.in.name)}</strong> <span class="adv-meta">${m.in.position} · ${escapeHTML(vs(m.in))} · ${f1(m.in.pts)}</span>
+                    ${m.out ? `<span class="adv-out">over</span> ${escapeHTML(m.out.name)} <span class="adv-meta">${f1(m.out.pts)}${m.out.bye ? ' · bye' : m.out.status ? ` · ${escapeHTML(m.out.status)}` : ''}</span> <span class="adv-gain">+${f1(m.in.pts - m.out.pts)}</span>` : emptySlots ? '<span class="adv-out">in the empty slot</span>' : ''}</li>`).join('')}</ul>` : ''}
+                ${redFlags.length ? `<div class="adv-flags"><h3 class="roster-group-title">Red flags in ${isYou ? 'your' : 'their'} lineup</h3><ul>${redFlags.map(x => `<li>${x.p ? `<strong>${escapeHTML(x.p.name)}</strong> (${SLOT_LABELS[x.slot] || x.slot}) ${x.p.bye ? 'is on bye' : `is listed <strong>${escapeHTML(x.p.status)}</strong>`} ` : `<strong>${SLOT_LABELS[x.slot] || x.slot}</strong> slot is empty`}</li>`).join('')}</ul></div>` : ''}
+                <h3 class="roster-group-title">Lineup, slot by slot</h3>
+                <div class="adv-table">${lineupRows}</div>
+                ${pickups.length ? `<h3 class="roster-group-title">Waiver wire help</h3><ul class="adv-moves">${pickups.slice(0, 4).map(x => `
+                    <li><span class="adv-in">Add</span> <strong>${escapeHTML(x.p.name)}</strong> <span class="adv-meta">${x.p.position} · ${escapeHTML(vs(x.p))} · ${f1(x.p.pts)}</span> <span class="adv-out">beats</span> ${escapeHTML(x.worst.name)} <span class="adv-gain">+${f1(x.gain)}</span></li>`).join('')}</ul>` : ''}
+                ${theirs && oppFlags.length ? `<div class="adv-flags opp"><h3 class="roster-group-title">Scouting ${escapeHTML(oppTeam?.name || 'the opponent')}</h3><ul>${oppFlags.map(x => `<li>${x.p ? `They're starting <strong>${escapeHTML(x.p.name)}</strong>, who ${x.p.bye ? 'is on bye' : `is listed ${escapeHTML(x.p.status)}`}.` : `Their ${SLOT_LABELS[x.slot] || x.slot} slot is empty.`}</li>`).join('')}</ul></div>` : ''}
+                <p class="race-footnote">Projections are Sleeper's for week ${wk.week}, scored with this league's settings. Out, IR and bye players count as zero, Doubtful at 30%. Players already playing stay where they are. Win chance uses how much weekly scores really swing in this league. Refreshes every 5 minutes.</p>
+            `;
         }
 
         // ==================== ROSTER VIEW ====================
