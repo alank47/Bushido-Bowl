@@ -2164,6 +2164,126 @@
             font-size: 0.88rem;
         }
 
+        /* ---------- Playoffs ---------- */
+        .po-bracket {
+            display: grid;
+            grid-template-columns: repeat(var(--rounds, 3), minmax(0, 1fr));
+            gap: 18px;
+            margin: 18px 0 8px;
+        }
+        .po-round { display: flex; flex-direction: column; min-width: 0; }
+        .po-round-title {
+            font-family: var(--font-display);
+            font-size: 1.02rem;
+            margin: 0 0 10px;
+            padding-bottom: 6px;
+            border-bottom: 2px solid var(--sumi);
+        }
+        .po-round-title span { color: var(--sumi-soft); font-family: var(--font-body); font-size: 0.8rem; font-weight: 500; margin-left: 6px; }
+        .po-games { display: flex; flex-direction: column; justify-content: space-around; gap: 14px; flex: 1; }
+        .po-game { background: var(--card); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+        .po-game.is-live { border-color: var(--shu); box-shadow: 0 0 0 1px var(--shu); }
+        .po-game.is-final-game { border: 2px solid var(--kin); }
+        .po-side {
+            display: grid;
+            grid-template-columns: 20px 28px minmax(0, 1fr) auto;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 10px 8px 8px;
+            border-left: 5px solid var(--clan, var(--line));
+        }
+        .po-side + .po-side { border-top: 1px dashed var(--line); }
+        .po-side .team-avatar { width: 28px; height: 28px; }
+        .po-seed { color: var(--sumi-soft); font-size: 0.78rem; font-weight: 700; text-align: right; }
+        .po-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+        .po-score { font-family: var(--font-display); font-weight: 800; font-variant-numeric: tabular-nums; }
+        .po-prob { color: var(--sumi-soft); font-family: var(--font-body); font-weight: 700; font-size: 0.85rem; }
+        .po-side.won .po-name { font-weight: 700; }
+        .po-side.won .po-score { color: var(--shu); }
+        .po-side.lost { opacity: 0.55; }
+        .po-side.lost .po-name { text-decoration: line-through; text-decoration-color: var(--sumi-soft); }
+        .po-side.is-you .po-name { color: var(--shu); }
+        .po-side.tbd .po-name { color: var(--sumi-soft); font-style: italic; font-weight: 400; }
+        .po-foot {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 6px 10px;
+            background: var(--washi-deep);
+            font-size: 0.72rem;
+            color: var(--sumi-soft);
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+        .po-live { color: var(--shu); font-weight: 700; }
+        .po-scroll-btn {
+            font: inherit;
+            text-transform: none;
+            letter-spacing: 0;
+            font-weight: 700;
+            font-size: 0.8rem;
+            color: var(--shu);
+            background: none;
+            border: 1px solid var(--shu);
+            border-radius: 999px;
+            padding: 2px 9px;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .po-scroll-btn span { font-family: var(--font-brush); }
+        .po-foot .po-scroll-btn { width: auto; min-width: 0; min-height: 0; height: auto; margin: 0; flex: none; box-shadow: none; }
+        .po-scroll-btn:hover { background: var(--shu); color: var(--card); }
+        .po-sub { font-family: var(--font-display); font-size: 1.05rem; margin: 22px 0 6px; }
+        .po-swing { margin: 0 0 10px; font-size: 0.92rem; }
+        .po-table { display: flex; flex-direction: column; }
+        .po-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 64px 64px 150px;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 6px 8px 8px;
+            border-bottom: 1px dashed var(--line);
+            border-left: 5px solid var(--clan, transparent);
+        }
+        .po-row.po-head { border-left-color: transparent; font-size: 0.72rem; color: var(--sumi-soft); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; }
+        .po-row.po-head span:not(:first-child) { text-align: right; }
+        .po-team { display: flex; align-items: center; gap: 8px; min-width: 0; }
+        .po-team .team-avatar { width: 28px; height: 28px; flex: none; }
+        .po-row .po-seed { width: 18px; flex: none; }
+        .po-team-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .po-team-name small { display: block; color: var(--sumi-soft); font-size: 0.74rem; }
+        .po-row.is-out { opacity: 0.55; }
+        .po-row.is-you .po-team-name { color: var(--shu); font-weight: 700; }
+        .po-num { text-align: right; font-variant-numeric: tabular-nums; }
+        .po-pot { white-space: nowrap; }
+        .po-arrow { color: var(--sumi-soft); }
+        .po-champion {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin: 10px 0 6px;
+            padding: 14px 16px;
+            background: var(--card);
+            border: 2px solid var(--kin);
+            border-left: 8px solid var(--clan);
+            border-radius: 6px;
+        }
+        .po-champion .team-avatar { width: 52px; height: 52px; }
+        .po-champion small { display: block; color: var(--kin-text); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; font-size: 0.74rem; }
+        .po-champion strong { font-family: var(--font-display); font-size: 1.35rem; }
+        .po-champion-seal { font-family: var(--font-brush); font-size: 2.2rem; color: var(--shu); }
+        @media (max-width: 760px) {
+            .po-bracket { grid-template-columns: 1fr; gap: 14px; }
+            .po-games { gap: 10px; }
+            .po-row { grid-template-columns: minmax(0, 1fr) 44px 92px; gap: 6px; font-size: 0.9rem; }
+            .po-row > :nth-child(3) { display: none; }
+            .po-row.po-head { font-size: 0.64rem; }
+            .po-team { gap: 6px; }
+            .po-team .team-avatar { width: 24px; height: 24px; }
+        }
+
         .map-quiet {
             color: var(--sumi-soft);
             font-size: 0.88rem;
@@ -4272,6 +4392,12 @@
                 <div id="recapContent"></div>
             </div>
 
+            <!-- Playoffs: the live bracket, title odds and a battle scroll for every matchup -->
+            <div class="stat-section" id="playoffSection" hidden>
+                <h2 class="section-title" id="playoffTitle">Playoffs</h2>
+                <div id="playoffContent"></div>
+            </div>
+
             <!-- New badges earned in the latest week -->
             <div class="stat-section" id="honorsSection" hidden>
                 <h2 class="section-title" id="honorsTitle">New Honors</h2>
@@ -5197,7 +5323,8 @@
                 loadMikeRecap(race);
                 leaderboardReady = true;
                 renderPowerRankings();
-                renderShogunateMap().then(renderCommishRecap);
+                renderPlayoffs();
+                renderShogunateMap().then(() => { renderPlayoffs(); renderCommishRecap(); });
                 renderCommishRecap();
                 loadHonors();
                 if (document.getElementById('warTab')?.classList.contains('active')) loadWarRoom();
@@ -8047,21 +8174,25 @@
             const baseTotals = leaderboard.map(e => e.points + (bonus[e.userId]?.points || 0));
             const inProgress = !meta.complete;
             const futureSeasons = Math.max(0, finalSeason - meta.season);
+            // In the playoffs, play out the real bracket (decided games stay decided) instead of a made-up one
+            const plan = inProgress && meta.weeksPlayed >= regularWeeks ? bracketPlan(current, index, ownerOfRoster) : null;
             
             // track: also tally, for the next season played, how the pot went in worlds with each number of wins,
             // with and without a playoff spot, and with a title (for Path to the Pot)
-            const run = (totals0, wins0, pf0, startWeek, track = false) => {
+            const run = (totals0, wins0, pf0, startWeek, track = false, bracket = plan) => {
                 const rng = seededRandom(POT_SIM.seed);
                 const potWins = ids.map(() => 0);
                 const n = ids.length;
-                const paths = track ? ids.map(() => ({ byWins: [], made: [0, 0], missed: [0, 0], title: [0, 0] })) : null;
+                const paths = track ? ids.map(() => ({ byWins: [], made: [0, 0], missed: [0, 0], title: [0, 0], final: [0, 0] })) : null;
                 for (let world = 0; world < worlds; world++) {
                     let strength = estimates.map(e => e.mean + e.sd * rng.normal());
                     const totals = [...totals0];
                     let first = null, firstWins = null;
                     if (inProgress) {
                         firstWins = [...wins0];
-                        first = simulateSeason(rng, strength, totals, firstWins, [...pf0], startWeek, regularWeeks, playoffTeams, leagueAvg);
+                        first = bracket
+                            ? simulateBracket(rng, strength, totals, bracket, leagueAvg)
+                            : simulateSeason(rng, strength, totals, firstWins, [...pf0], startWeek, regularWeeks, playoffTeams, leagueAvg);
                     }
                     for (let s = 0; s < futureSeasons; s++) {
                         strength = strength.map(x => carryover * x + Math.sqrt(1 - carryover ** 2) * trueSd * rng.normal());
@@ -8081,6 +8212,7 @@
                             const spot = first.seeds.includes(i) ? paths[i].made : paths[i].missed;
                             spot[0]++; spot[1] += won;
                             if (first.champion === i) { paths[i].title[0]++; paths[i].title[1] += won; }
+                            if (first.finalists?.includes(i)) { paths[i].final[0]++; paths[i].final[1] += won; }
                         }
                     }
                 }
@@ -8104,7 +8236,15 @@
             
             // Same simulation from one week earlier, to show who moved
             let lastWeek = null;
-            if (wantLastWeek && inProgress && meta.weeksPlayed >= 1) {
+            let week = inProgress ? meta.weeksPlayed : null;
+            const decided = plan ? plan.games.filter(g => g.w != null) : [];
+            if (wantLastWeek && decided.length) {
+                // Playoffs: compare with the bracket before its latest round was played
+                const r = Math.max(...decided.map(g => g.r));
+                const before = { ...plan, games: plan.games.map(g => (g.r < r ? g : { ...g, w: null })) };
+                lastWeek = run(baseTotals, baseWins, basePf, regularWeeks + 1, false, before);
+                week = Math.max(...decided.filter(g => g.r === r).map(g => g.lastWeek));
+            } else if (wantLastWeek && inProgress && meta.weeksPlayed >= 1) {
                 const totals = [...baseTotals], wins = [...baseWins], pf = [...basePf];
                 const weekGames = seasonGames(current, { regularOnly: true }).filter(g => g.week === meta.weeksPlayed);
                 const weekScores = weekGames.flatMap(g => [g.a, g.b]);
@@ -8124,7 +8264,7 @@
                 lastWeek = run(totals, wins, pf, meta.weeksPlayed);
             }
             
-            return { now, lastWeek, paths, week: inProgress ? meta.weeksPlayed : null, season: meta.season, worlds };
+            return { now, lastWeek, paths, week, season: meta.season, worlds, playoffs: !!plan };
         }
         
         // One season (or the rest of one): weekly games, high-score bonus, then a seeded playoff bracket
@@ -8174,7 +8314,7 @@
                 champion = play(round[0], round[1]);
                 totals[champion] += SCORING.titleWin;
             }
-            return { seeds, champion };
+            return { seeds, champion, finalists: round.length === 2 ? [...round] : [] };
         }
         
         // Small odds note on the overview's rank card
@@ -9631,6 +9771,499 @@
                     status.textContent = 'Couldn’t draw the recap. Refresh to try again.';
                 }
             }, delay);
+        }
+
+        // ==================== PLAYOFFS ====================
+        //
+        // The real winners bracket from Sleeper: live bracket, title odds from simulating what's left of it,
+        // what each team is playing for in the pot, and a battle scroll for every matchup, narrated by MadManMon.
+
+        let playoffView = null;     // last buildPlayoffs() result
+        let battleNames = null;     // Sleeper player id → short name, loaded the first time a battle scroll is drawn
+
+        // Weeks a playoff round spans (Sleeper: 0 = one week a round, 1 = two-week final, 2 = two weeks every round)
+        function playoffRoundWeeks(entry, round, rounds) {
+            const type = entry.league.settings.playoff_round_type || 0;
+            const len = r => (type === 2 || (type === 1 && r === rounds) ? 2 : 1);
+            let start = entry.playoffWeekStart;
+            for (let r = 1; r < round; r++) start += len(r);
+            return Array.from({ length: len(round) }, (_, i) => start + i);
+        }
+
+        // Only the games on the road to the title (placement and consolation games left out)
+        function bracketMainPath(bracket) {
+            if (!bracket?.length) return [];
+            const byM = {};
+            bracket.forEach(g => { byM[g.m] = g; });
+            const maxR = Math.max(...bracket.map(g => g.r || 0));
+            const final = bracket.find(g => g.p === 1) || bracket.find(g => g.r === maxR && g.t1_from?.w != null);
+            if (!final) return [];
+            const keep = new Set();
+            const walk = g => {
+                if (!g || keep.has(g.m)) return;
+                keep.add(g.m);
+                [g.t1_from, g.t2_from].forEach(f => { if (f?.w != null) walk(byM[f.w]); });
+            };
+            walk(final);
+            return bracket.filter(g => keep.has(g.m)).map(g => ({ ...g, final: g.m === final.m })).sort((a, b) => a.r - b.r || a.m - b.m);
+        }
+
+        // The bracket in simulation terms (team indices), for computePotOdds
+        function bracketPlan(entry, index, ownerOfRoster) {
+            const main = bracketMainPath(entry.bracket);
+            if (!main.length) return null;
+            const rounds = Math.max(...main.map(g => g.r));
+            const idx = rid => (rid == null ? null : index[ownerOfRoster[rid]] ?? null);
+            const games = main.map(g => {
+                const weeks = playoffRoundWeeks(entry, g.r, rounds);
+                return { m: g.m, r: g.r, final: g.final, t1: idx(g.t1), t2: idx(g.t2), from1: g.t1_from?.w ?? null, from2: g.t2_from?.w ?? null, w: idx(g.w), weeks: weeks.length, lastWeek: weeks[weeks.length - 1] };
+            });
+            const teams = [...new Set(games.flatMap(g => [g.from1 == null ? g.t1 : null, g.from2 == null ? g.t2 : null]).filter(i => i != null))];
+            return { games, teams, rounds };
+        }
+
+        // Plays out the rest of the real bracket once: decided games keep their winner, the rest are simulated
+        function simulateBracket(rng, strength, totals, plan, leagueAvg) {
+            const sd = POT_SIM.weekSd;
+            const score = (i, n) => { let s = 0; for (let k = 0; k < n; k++) s += leagueAvg + strength[i] + sd * rng.normal(); return s; };
+            plan.teams.forEach(i => { totals[i] += SCORING.playoffBerth; });
+            const won = {};
+            let champion = -1, finalists = [];
+            for (const g of plan.games) {
+                const a = g.from1 != null ? won[g.from1] : g.t1, b = g.from2 != null ? won[g.from2] : g.t2;
+                if (a == null || b == null) { won[g.m] = a ?? b; continue; }
+                const w = g.w != null ? g.w : (score(a, g.weeks) > score(b, g.weeks) ? a : b);
+                won[g.m] = w;
+                if (g.final) {
+                    finalists = [a, b];
+                    totals[a] += SCORING.championshipAppearance; totals[b] += SCORING.championshipAppearance;
+                    totals[w] += SCORING.titleWin;
+                    champion = w;
+                }
+            }
+            return { seeds: plan.teams, champion, finalists };
+        }
+
+        function playoffRoundName(r, rounds) {
+            const fromEnd = rounds - r;
+            return fromEnd === 0 ? 'Championship' : fromEnd === 1 ? 'Semifinals' : fromEnd === 2 ? 'Quarterfinals' : `Round ${r}`;
+        }
+
+        const recordOf = st => `${st?.wins || 0}–${st?.losses || 0}${st?.ties ? `–${st.ties}` : ''}`;
+        const pointsForOf = st => (st?.fpts || 0) + (st?.fpts_decimal || 0) / 100;
+
+        // Everything the bracket hub and its cards show
+        function buildPlayoffs() {
+            const entry = leagueArchive[leagueArchive.length - 1];
+            const meta = lastSeasonMeta?.[lastSeasonMeta.length - 1];
+            if (!entry || !meta || meta.season !== entry.season) return null;
+            if (!meta.complete && meta.weeksPlayed < meta.regularWeeks) return null;
+            const main = bracketMainPath(entry.bracket);
+            if (!main.length) return null;
+            const rounds = Math.max(...main.map(g => g.r));
+            const owner = {}, rosterOf = {};
+            entry.rosters.forEach(r => { owner[r.roster_id] = r.owner_id; rosterOf[r.owner_id] = r; });
+            const seedOf = {};
+            [...entry.rosters].sort((a, b) => (b.settings.wins || 0) - (a.settings.wins || 0) || pointsForOf(b.settings) - pointsForOf(a.settings))
+                .forEach((r, i) => { seedOf[r.owner_id] = i + 1; });
+            const colorOf = id => (mapHistory && id in mapHistory.clan ? mapHistory.colors[mapHistory.clan[id]] : null);
+            const pointsIn = (rid, weeks) => weeks.reduce((sum, w) => sum + (entry.matchups.find(x => x.week === w)?.matchups?.find(m => m.roster_id === rid)?.points || 0), 0);
+
+            const byM = {};
+            const games = main.map(g => {
+                const weeks = playoffRoundWeeks(entry, g.r, rounds);
+                const side = (rid, from) => {
+                    const userId = rid != null ? owner[rid] : null;
+                    if (!userId) return { from };
+                    return { userId, rosterId: rid, seed: seedOf[userId], record: recordOf(rosterOf[userId]?.settings), color: colorOf(userId), ...teamInfo(userId), points: pointsIn(rid, weeks) };
+                };
+                let sides = [side(g.t1, g.t1_from?.w), side(g.t2, g.t2_from?.w)];
+                if (sides[0].seed && sides[1].seed && sides[0].seed > sides[1].seed) sides = [sides[1], sides[0]];
+                const winner = g.w != null ? owner[g.w] : null;
+                const status = winner ? 'final' : (sides[0].points || sides[1].points) ? 'live' : 'upcoming';
+                if (sides[0].userId && sides[1].userId) {
+                    const p = winProbability(sides[0].userId, sides[1].userId);
+                    if (p != null) { sides[0].prob = p; sides[1].prob = 1 - p; }
+                }
+                sides.forEach(s => { s.won = !!winner && s.userId === winner; s.lost = !!winner && s.userId && s.userId !== winner; });
+                const game = { m: g.m, r: g.r, final: g.final, weeks, round: playoffRoundName(g.r, rounds), status, sides, winner };
+                byM[g.m] = game;
+                return game;
+            });
+            // "Winner of 1 v 8" for slots still waiting on an earlier game
+            games.forEach(g => g.sides.forEach(s => {
+                const feeder = s.from != null ? byM[s.from] : null;
+                if (s.userId) return;
+                if (!feeder) s.name = 'To be decided';
+                else if (feeder.sides.every(x => x.userId)) s.name = `Winner of ${feeder.sides.map(x => x.seed).join(' v ')}`;
+                else {
+                    const sameRound = games.filter(x => x.r === feeder.r);
+                    s.name = `${feeder.round.replace(/s$/, '')}${sameRound.length > 1 ? ` ${sameRound.indexOf(feeder) + 1}` : ''} winner`;
+                }
+            }));
+
+            const finalGame = games.find(g => g.final);
+            const champion = finalGame?.winner || null;
+            const open = games.filter(g => !g.winner);
+            const currentRound = open.length ? Math.min(...open.map(g => g.r)) : rounds;
+            const out = {};
+            games.forEach(g => { if (g.winner) g.sides.forEach(s => { if (s.lost) out[s.userId] = g.round; }); });
+
+            // Title odds and the pot (only while the bracket is being simulated)
+            const odds = potOddsCache;
+            const sim = odds?.playoffs && odds.paths?.byUser ? odds : null;
+            const lb = {};
+            (lastLeaderboard || []).forEach((e, i) => { lb[e.userId] = { points: e.points, rank: i + 1 }; });
+            const teamIds = [...new Set(games.flatMap(g => g.sides.map(s => s.userId)).filter(Boolean))];
+            const teams = teamIds.map(id => {
+                const path = sim?.paths.byUser[id];
+                const title = path ? path.title[0] / sim.worlds * 100 : null;
+                return {
+                    userId: id, seed: seedOf[id], record: recordOf(rosterOf[id]?.settings), color: colorOf(id), ...teamInfo(id),
+                    out: out[id] || null, champion: id === champion,
+                    title, final: path?.final ? path.final[0] / sim.worlds * 100 : null,
+                    potNow: odds?.now?.[id] ?? null,
+                    potIfTitle: path && path.title[0] ? path.title[1] / path.title[0] * 100 : null,
+                    points: lb[id]?.points ?? null, rank: lb[id]?.rank ?? null
+                };
+            }).sort((a, b) => (!!a.out - !!b.out) || (b.title ?? 0) - (a.title ?? 0) || a.seed - b.seed);
+            return { entry, season: entry.season, rounds, games, teams, champion, currentRound, simulated: !!sim, worlds: sim?.worlds };
+        }
+
+        function renderPlayoffs() {
+            const section = document.getElementById('playoffSection');
+            const content = document.getElementById('playoffContent');
+            if (!section || !content) return;
+            const po = buildPlayoffs();
+            playoffView = po;
+            if (!po) { section.hidden = true; return; }
+            section.hidden = false;
+            const me = JSON.parse(sessionStorage.getItem('sleeperUser') || '{}').user_id;
+            const champ = po.champion ? po.teams.find(t => t.userId === po.champion) : null;
+            document.getElementById('playoffTitle').textContent = `Playoffs · ${po.season}`;
+            const pct = n => (n == null ? '–' : formatOdds(n));
+            const roundTitle = r => {
+                const g = po.games.find(x => x.r === r);
+                return `${g.round} <span>Week ${g.weeks.join('–')}</span>`;
+            };
+            const sideHtml = (g, s) => {
+                const value = g.status === 'upcoming'
+                    ? (s.prob != null ? `<span class="po-prob">${Math.round(s.prob * 100)}%</span>` : '')
+                    : (s.userId ? s.points.toFixed(1) : '');
+                return `
+                    <div class="po-side ${s.won ? 'won' : ''} ${s.lost ? 'lost' : ''} ${s.userId && s.userId === me ? 'is-you' : ''} ${s.userId ? '' : 'tbd'}" ${s.color ? `style="--clan: ${s.color}"` : ''}>
+                        <span class="po-seed">${s.seed || ''}</span>
+                        ${s.userId ? avatarImg(s.avatar) : '<span class="team-avatar"></span>'}
+                        <span class="po-name">${escapeHTML(s.name)}</span>
+                        <span class="po-score">${value}</span>
+                    </div>`;
+            };
+            const ready = g => g.sides.every(s => s.userId);
+            const status = g => (g.status === 'final' ? 'Final' : g.status === 'live' ? '<span class="po-live">● Live</span>' : ready(g) ? 'Odds' : 'Awaiting winners');
+            const rounds = [...Array(po.rounds).keys()].map(i => i + 1);
+            const bracket = `
+                <div class="po-bracket" style="--rounds: ${po.rounds}">
+                    ${rounds.map(r => `
+                        <div class="po-round">
+                            <h3 class="po-round-title">${roundTitle(r)}</h3>
+                            <div class="po-games">
+                                ${po.games.filter(g => g.r === r).map(g => `
+                                    <div class="po-game is-${g.status} ${g.final ? 'is-final-game' : ''}">
+                                        ${g.sides.map(s => sideHtml(g, s)).join('')}
+                                        <div class="po-foot">
+                                            <span>${status(g)}</span>
+                                            ${ready(g) ? `<button type="button" class="po-scroll-btn" onclick="shareCard('battle', ${g.m})"><span aria-hidden="true">戦</span> Battle scroll</button>` : ''}
+                                        </div>
+                                    </div>`).join('')}
+                            </div>
+                        </div>`).join('')}
+                </div>`;
+
+            const alive = po.teams.filter(t => !t.out);
+            const swing = po.simulated ? alive.filter(t => t.potIfTitle != null && t.potNow != null)
+                .sort((a, b) => (b.potIfTitle - b.potNow) - (a.potIfTitle - a.potNow))[0] : null;
+            const stakes = po.simulated ? `
+                <h3 class="po-sub">Title odds and the pot</h3>
+                ${swing ? `<p class="po-swing"><strong>Biggest swing:</strong> ${escapeHTML(swing.name)} are at ${pct(swing.potNow)} to win the pot. Win the title and that jumps to ${pct(swing.potIfTitle)}.</p>` : ''}
+                <div class="po-table" role="table">
+                    <div class="po-row po-head" role="row"><span role="columnheader">Team</span><span role="columnheader">Title</span><span role="columnheader">Final</span><span role="columnheader">Pot odds now → with title</span></div>
+                    ${po.teams.map(t => `
+                        <div class="po-row ${t.out ? 'is-out' : ''} ${t.userId === me ? 'is-you' : ''}" role="row" ${t.color ? `style="--clan: ${t.color}"` : ''}>
+                            <span class="po-team" role="cell"><span class="po-seed">${t.seed}</span>${avatarImg(t.avatar)}<span class="po-team-name">${escapeHTML(t.name)}${t.out ? `<small>Out in the ${t.out}</small>` : ''}</span></span>
+                            <span class="po-num" role="cell"><strong>${t.out ? '–' : pct(t.title)}</strong></span>
+                            <span class="po-num" role="cell">${t.out ? '–' : pct(t.final)}</span>
+                            <span class="po-num po-pot" role="cell">${pct(t.potNow)}${t.out || t.potIfTitle == null ? '' : ` <span class="po-arrow">→</span> <strong>${pct(t.potIfTitle)}</strong>`}</span>
+                        </div>`).join('')}
+                </div>` : '';
+
+            content.innerHTML = `
+                ${champ ? `<div class="po-champion" style="--clan: ${champ.color || 'var(--kin)'}"><span class="po-champion-seal" aria-hidden="true">覇</span>${avatarImg(champ.avatar)}<div><small>${po.season} Bushidō Bowl Champion</small><strong>${escapeHTML(champ.name)}</strong></div></div>` : ''}
+                <p class="section-note">${champ ? 'The bracket is settled. Every playoff team banked +3 dynasty points, both finalists +5, and the champion +8 more.' : `Every playoff team banks +3 dynasty points when the season ends. Reaching the final adds +5, and the title +8 more. Tap <strong>Battle scroll</strong> on any matchup for a story card narrated by MadManMon.`}</p>
+                ${bracket}
+                ${stakes}
+                <div class="share-row">${shareButton('bracket', '', 'Share bracket')}</div>
+                ${po.simulated ? `<p class="race-footnote">Title odds come from ${po.worlds.toLocaleString()} simulations of the rest of the bracket using each team's strength this season. Pot odds also play out every season through the final year. Games in progress count once they're final.</p>` : ''}
+            `;
+        }
+
+        // ---------- Battle scrolls ----------
+
+        async function loadBattleNames() {
+            if (battleNames) return battleNames;
+            try {
+                const players = await getSleeperPlayers();
+                battleNames = {};
+                Object.entries(players).forEach(([id, p]) => {
+                    battleNames[id] = p.position === 'DEF' ? `${p.last_name || id} D/ST` : [p.first_name, p.last_name].filter(Boolean).join(' ') || id;
+                });
+            } catch (e) { /* names are a nice-to-have */ }
+            return battleNames;
+        }
+
+        // Season starter points per player for one roster (regular season and playoffs so far)
+        function topStarters(entry, rosterId, weeks = null) {
+            const totals = {};
+            entry.matchups.forEach(({ week, matchups }) => {
+                if (week > entry.lastFinishedWeek && !weeks) return;
+                if (weeks && !weeks.includes(week)) return;
+                const m = matchups?.find(x => x.roster_id === rosterId);
+                (m?.starters || []).forEach((pid, i) => {
+                    if (!pid || pid === '0') return;
+                    totals[pid] = (totals[pid] || 0) + (m.starters_points?.[i] || 0);
+                });
+            });
+            return Object.entries(totals).map(([id, pts]) => ({ id, pts, name: battleNames?.[id] || null })).filter(p => p.name).sort((a, b) => b.pts - a.pts);
+        }
+
+        // Which province the battle is fought over, from the Shogunate Map
+        function battleGround(a, b, isFinal) {
+            if (!mapHistory || !mapGeo) return null;
+            const P = mapGeo.provinces;
+            if (isFinal) return { province: mapGeo.kyoto, old: 'Kyoto', name: 'Kyoto', kyoto: true };
+            const own = mapHistory.steps[mapHistory.steps.length - 1].owner;
+            const ia = mapHistory.clan[a], ib = mapHistory.clan[b];
+            if (ia == null || ib == null) return null;
+            const front = (mine, theirs) => P.map((p, k) => k).filter(k => own[k] === mine && P[k].neighbors.some(n => own[n] === theirs))
+                .sort((x, y) => P[y].neighbors.filter(n => own[n] === theirs).length - P[x].neighbors.filter(n => own[n] === theirs).length || x - y);
+            const k = front(ib, ia)[0] ?? front(ia, ib)[0] ?? (own[mapHistory.capitals[ib]] === ib ? mapHistory.capitals[ib] : P.findIndex((p, i) => own[i] === ib));
+            if (k == null || k < 0) return null;
+            return { province: k, old: P[k].old.replace(/ \(.*\)$/, ''), name: P[k].name };
+        }
+
+        // The story of one matchup: data for the tale of the tape, MadManMon's chronicle and his pick
+        function buildBattleStory(po, g) {
+            const entry = po.entry;
+            const [A, B] = g.sides;
+            const rosterOf = id => entry.rosters.find(r => r.owner_id === id);
+            const regular = seasonGames(entry, { regularOnly: true });
+            const pick = (list, salt = 0) => list[(po.season * 7 + g.m * 13 + salt) % list.length];
+            const f1 = n => n.toFixed(1);
+
+            // Form: last three regular-season games
+            const form = id => {
+                const mine = regular.filter(x => x.a.userId === id || x.b.userId === id).sort((x, y) => x.week - y.week).slice(-3);
+                const results = mine.map(x => { const me = x.a.userId === id ? x.a : x.b, them = x.a.userId === id ? x.b : x.a; return { won: me.points > them.points, pts: me.points }; });
+                return { str: results.map(r => (r.won ? 'W' : 'L')).join(' '), wins: results.filter(r => r.won).length, avg: results.length ? results.reduce((s, r) => s + r.pts, 0) / results.length : 0 };
+            };
+            const formA = form(A.userId), formB = form(B.userId);
+
+            // Season series and all-time record
+            const series = regular.filter(x => (x.a.userId === A.userId && x.b.userId === B.userId) || (x.a.userId === B.userId && x.b.userId === A.userId))
+                .sort((x, y) => x.week - y.week)
+                .map(x => { const a = x.a.userId === A.userId ? x.a : x.b, b = x.a.userId === A.userId ? x.b : x.a; return { week: x.week, a: a.points, b: b.points }; });
+            const seriesA = series.filter(s => s.a > s.b).length, seriesB = series.filter(s => s.b > s.a).length;
+            const h2h = allTimeH2H?.[`${A.userId}|${B.userId}`] || { wins: 0, losses: 0, ties: 0 };
+
+            // Earlier playoff meetings (blood feuds)
+            const feuds = [];
+            leagueArchive.forEach(e => {
+                if (e === entry) return;
+                const own = {};
+                e.rosters.forEach(r => { own[r.roster_id] = r.owner_id; });
+                bracketMainPath(e.bracket).forEach(x => {
+                    const ids = [own[x.t1], own[x.t2]];
+                    if (x.w != null && ids.includes(A.userId) && ids.includes(B.userId)) feuds.push({ season: e.season, winner: own[x.w], final: x.final });
+                });
+            });
+
+            // Generals: best starters this season, and in this game once it's under way
+            const gensA = topStarters(entry, A.rosterId), gensB = topStarters(entry, B.rosterId);
+            const hereA = g.status !== 'upcoming' ? topStarters(entry, A.rosterId, g.weeks) : [], hereB = g.status !== 'upcoming' ? topStarters(entry, B.rosterId, g.weeks) : [];
+            const shortName = n => { const parts = n.split(' '); return parts.length > 1 && !n.endsWith('D/ST') ? `${parts[0][0]}. ${parts.slice(1).join(' ')}` : n; };
+
+            // The map
+            const ground = battleGround(A.userId, B.userId, g.final);
+            const counts = mapHistory ? mapCounts(mapHistory.steps.length - 1) : null;
+            const held = id => (counts && id in mapHistory.clan ? counts[mapHistory.clan[id]] : null);
+
+            // Pot stakes
+            const teamA = po.teams.find(t => t.userId === A.userId), teamB = po.teams.find(t => t.userId === B.userId);
+            const nextRound = g.final ? null : playoffRoundName(g.r + 1, po.rounds);
+
+            const the = n => (/^the\s/i.test(n) ? n : `the ${n}`);
+            const The = n => (/^the\s/i.test(n) ? n : `The ${n}`);
+            const fav = (A.prob ?? 0.5) >= 0.5 ? A : B, dog = fav === A ? B : A;
+            const favPct = Math.round((fav.prob ?? 0.5) * 100);
+            const where = ground ? (ground.kyoto ? 'the gates of Kyoto' : `the fields of ${ground.old}${ground.old !== ground.name ? ` (today's ${ground.name})` : ''}`) : 'the field';
+            const sentences = [];
+
+            if (g.status === 'final' || g.status === 'live') {
+                const [lead, trail] = A.points >= B.points ? [A, B] : [B, A];
+                const margin = lead.points - trail.points;
+                const star = (lead === A ? hereA : hereB)[0];
+                const goat = (trail === A ? hereA : hereB)[0];
+                if (g.status === 'final') {
+                    sentences.push(pick([
+                        `At ${where}, ${the(lead.name)} broke ${the(trail.name)}, ${f1(lead.points)} to ${f1(trail.points)}.`,
+                        `The banners of ${the(trail.name)} lie in the mud of ${ground && !ground.kyoto ? ground.old : 'the battlefield'}. ${The(lead.name)} won ${f1(lead.points)}–${f1(trail.points)}.`
+                    ]));
+                    if (margin < 5) sentences.push(`Decided by ${margin.toFixed(2)} points. The court poets will argue about this one for generations.`);
+                    else if (margin > 40) sentences.push(`It was not a battle. It was a parade, and ${the(trail.name)} were the confetti.`);
+                    if (star) sentences.push(`${star.name} led the charge with ${f1(star.pts)}.`);
+                    if (goat) sentences.push(`${goat.name} fought bravely for ${the(trail.name)} (${f1(goat.pts)}), but one blade does not hold a castle.`);
+                    sentences.push(g.final ? `${The(lead.name)} seize Kyoto. A new shogun rules Japan.` : `${The(lead.name)} march on to the ${nextRound}${ground && !ground.kyoto ? ` and take ${ground.name} with them` : ''}.`);
+                } else {
+                    sentences.push(`Steel is drawn at ${where}. ${The(lead.name)} lead ${f1(lead.points)}–${f1(trail.points)}, but the battle is not over.`);
+                    if (star) sentences.push(`${star.name} is cutting a path through the line (${f1(star.pts)} so far).`);
+                    sentences.push(`Nobody unbuckle the armor yet.`);
+                }
+            } else {
+                sentences.push(pick([
+                    `Winter, ${po.season}. ${The(A.name)} (${A.record}) march on ${where} to meet ${the(B.name)} (${B.record}).`,
+                    `Snow falls on ${where}. ${The(A.name)} (${A.record}) and ${the(B.name)} (${B.record}) raise their banners.`
+                ]));
+                if (feuds.length) {
+                    const last = feuds[feuds.length - 1];
+                    const loser = last.winner === A.userId ? B : A;
+                    sentences.push(`A blood feud: ${the(teamInfo(last.winner).name)} knocked ${the(loser.name)} out of the ${last.season} playoffs${last.final ? ' in the title game' : ''}.`);
+                } else if (series.length === 1) {
+                    const s = series[0];
+                    sentences.push(`They crossed swords in Week ${s.week}, and ${the(s.a > s.b ? A.name : B.name)} won ${f1(Math.max(s.a, s.b))}–${f1(Math.min(s.a, s.b))}.`);
+                } else if (series.length > 1) {
+                    sentences.push(seriesA === seriesB ? `They split ${series.length} duels this season. Honor demands a tiebreaker.` : `${The(seriesA > seriesB ? A.name : B.name)} took ${Math.max(seriesA, seriesB)} of ${series.length} duels this season.`);
+                } else if (h2h.wins + h2h.losses > 0) {
+                    sentences.push(`They never met this season. The old ledger reads ${h2h.wins}–${h2h.losses}.`);
+                } else {
+                    sentences.push(`They have never met. Strangers on the field, which is how ambushes start.`);
+                }
+                if (formA.wins === 3 || formB.wins === 3) sentences.push(`${The(formA.wins === 3 ? A.name : B.name)} arrive on a three-game streak, swords still warm.`);
+                else if (formA.wins === 0 || formB.wins === 0) sentences.push(`${The(formA.wins === 0 ? A.name : B.name)} limp in on three straight losses. Desperate armies are dangerous armies.`);
+                if (gensA[0] && gensB[0]) sentences.push(`${gensA[0].name} leads one army, ${gensB[0].name} the other.`);
+                const swing = [teamA, teamB].filter(t => t?.potIfTitle != null && t.potNow != null).sort((x, y) => (y.potIfTitle - y.potNow) - (x.potIfTitle - x.potNow))[0];
+                if (g.final) sentences.push(`The winner seizes Kyoto, the shogunate and +13 dynasty points.`);
+                else if (swing && swing.potIfTitle - swing.potNow >= 3) sentences.push(`At stake: ${ground ? `${ground.name}, ` : ''}a spot in the ${nextRound}, and for ${the(swing.name)}, pot odds that jump from ${formatOdds(swing.potNow)} to ${formatOdds(swing.potIfTitle)} with a title.`);
+                else if (ground) sentences.push(`The winner takes ${ground.name} and marches on to the ${nextRound}.`);
+            }
+
+            // MadManMon's speech bubble
+            let quote;
+            if (g.status === 'final') {
+                const w = A.won ? A : B, l = A.won ? B : A;
+                quote = pick([
+                    `${w.name} took it. ${l.name}, hand over the castle keys and the Bud Light.`,
+                    `Told you. Well, I told somebody. ${w.name} move on. Lotta politics.`,
+                    `${l.name}, take the sunglasses off. Let it out. Then go fix that roster.`
+                ]);
+            } else if (g.status === 'live') {
+                quote = `Too close to call and my beer's getting warm. Somebody finish this.`;
+            } else if (favPct >= 65) {
+                quote = pick([
+                    `MadManMon's pick: ${fav.name}. I've seen this movie. Somebody's getting sent back to the dojo.`,
+                    `MadManMon's pick: ${fav.name}, ${favPct}%. ${dog.name}, pack a lunch. And a prayer.`
+                ], 1);
+            } else if (favPct >= 55) {
+                quote = pick([
+                    `MadManMon's pick: ${fav.name}, but ${dog.name} have that look. Lotta politics in a playoff game.`,
+                    `MadManMon's pick: ${fav.name} at ${favPct}%. Upsets are just what the history books call bad luck.`
+                ], 2);
+            } else {
+                quote = pick([
+                    `Coin flip. ${fav.name} by a hair. Sunglasses on, Bud Light open, nobody breathe.`,
+                    `${favPct}–${100 - favPct}. That's not a pick, that's a prayer. ${fav.name}, I guess?`
+                ], 3);
+            }
+
+            // Tale of the tape: [label, A, B, which side is better]
+            const better = (x, y, high = true) => (x === y ? null : (x > y) === high ? 'a' : 'b');
+            const stA = rosterOf(A.userId)?.settings, stB = rosterOf(B.userId)?.settings;
+            const tape = [['Seed · record', `#${A.seed} · ${A.record}`, `#${B.seed} · ${B.record}`, better(A.seed, B.seed, false)]];
+            if (gensA[0] && gensB[0]) tape.push(['Top general', `${shortName(gensA[0].name)} ${Math.round(gensA[0].pts)}`, `${shortName(gensB[0].name)} ${Math.round(gensB[0].pts)}`, better(gensA[0].pts, gensB[0].pts)]);
+            if (gensA[1] && gensB[1]) tape.push(['Lieutenant', `${shortName(gensA[1].name)} ${Math.round(gensA[1].pts)}`, `${shortName(gensB[1].name)} ${Math.round(gensB[1].pts)}`, better(gensA[1].pts, gensB[1].pts)]);
+            tape.push(['Season series', `${seriesA}–${seriesB}`, `${seriesB}–${seriesA}`, better(seriesA, seriesB)]);
+            tape.push(['All-time', `${h2h.wins}–${h2h.losses}${h2h.ties ? `–${h2h.ties}` : ''}`, `${h2h.losses}–${h2h.wins}${h2h.ties ? `–${h2h.ties}` : ''}`, better(h2h.wins, h2h.losses)]);
+            tape.push(['Last 3 games', `${formA.str || '–'} · ${f1(formA.avg)}`, `${formB.str || '–'} · ${f1(formB.avg)}`, better(formA.avg, formB.avg)]);
+            if (held(A.userId) != null) tape.push(['Provinces held', String(held(A.userId)), String(held(B.userId)), better(held(A.userId), held(B.userId))]);
+            if (teamA?.title != null && teamB?.title != null && g.status !== 'final') tape.push(['Title odds', formatOdds(teamA.title), formatOdds(teamB.title), better(teamA.title, teamB.title)]);
+            tape.push(['Points for', pointsForOf(stA).toLocaleString(undefined, { maximumFractionDigits: 1 }), pointsForOf(stB).toLocaleString(undefined, { maximumFractionDigits: 1 }), better(pointsForOf(stA), pointsForOf(stB))]);
+
+            const title = ground ? (ground.kyoto ? 'The Battle for Kyoto' : `The Battle of ${ground.old}`) : `${A.name} vs ${B.name}`;
+            return { title, ground, chronicle: sentences.join(' '), quote, tape };
+        }
+
+        function battleSpec(m) {
+            const po = buildPlayoffs();
+            const g = po?.games.find(x => x.m === m);
+            if (!g || !g.sides.every(s => s.userId)) return null;
+            const story = buildBattleStory(po, g);
+            const side = s => ({ name: s.name, avatar: s.avatar, color: s.color, seed: s.seed, record: s.record, prob: s.prob, points: s.points, won: s.won, lost: s.lost });
+            return {
+                eyebrow: `${g.round} · Week ${g.weeks.join('–')} · ${po.season}`,
+                title: story.title,
+                stamp: '戦',
+                sizes: ['story'],
+                buddy: story.quote,
+                blocks: [
+                    { type: 'clash', status: g.status, sides: g.sides.map(side), kanji: g.final ? '覇' : '戦' },
+                    { type: 'heading', text: 'As told by MadManMon' },
+                    { type: 'text', text: story.chronicle, size: 24 },
+                    { type: 'heading', text: 'Tale of the tape' },
+                    { type: 'tape', rows: story.tape, colors: g.sides.map(s => s.color) }
+                ]
+            };
+        }
+
+        function bracketSpec() {
+            const po = buildPlayoffs();
+            if (!po) return null;
+            const champ = po.champion ? po.teams.find(t => t.userId === po.champion) : null;
+            const blocks = [];
+            const rounds = [...Array(po.rounds).keys()].map(i => i + 1);
+            rounds.forEach(r => {
+                const games = po.games.filter(g => g.r === r);
+                blocks.push({ type: 'heading', text: `${games[0].round} · Week ${games[0].weeks.join('–')}` });
+                blocks.push({
+                    type: 'scoreboard',
+                    games: games.map(g => ({
+                        pending: g.status !== 'final',
+                        sides: g.sides.map(s => ({
+                            avatar: s.userId ? s.avatar : null, tbd: !s.userId,
+                            name: s.userId ? `${s.seed} · ${s.name}` : s.name,
+                            score: !s.userId ? '' : g.status === 'upcoming' ? (s.prob != null ? `${Math.round(s.prob * 100)}%` : '–') : s.points.toFixed(1),
+                            won: s.won
+                        }))
+                    }))
+                });
+            });
+            if (po.simulated && !champ) {
+                blocks.push({ type: 'heading', text: 'Title odds' });
+                blocks.push({
+                    type: 'rows', rowHeight: 60,
+                    rows: po.teams.filter(t => !t.out).map(t => ({
+                        rank: t.seed, avatar: t.avatar, name: t.name,
+                        sub: t.potIfTitle != null ? `Pot odds ${formatOdds(t.potNow)} → ${formatOdds(t.potIfTitle)} with the title` : '',
+                        right: formatOdds(t.title)
+                    }))
+                });
+            }
+            const fav = po.teams.filter(t => !t.out && t.title != null)[0];
+            const quote = champ
+                ? `${champ.name} run Japan now. Everybody else: sunglasses off, offseason starts today.`
+                : fav ? `${fav.name} are the favorite at ${formatOdds(fav.title)}. Favorites. I've buried a lot of favorites, my friend.` : `Bracket's set. Lotta politics.`;
+            return {
+                eyebrow: `Bushidō Bowl Playoffs · ${po.season}`,
+                title: champ ? `${champ.name} take the crown` : 'The Road to Kyoto',
+                stamp: '覇', sizes: ['story'], buddy: quote, blocks
+            };
         }
 
         // ==================== ROSTER VIEW ====================
@@ -11540,7 +12173,7 @@
         async function cardFonts() {
             await Promise.all([
                 `800 76px ${CARD.display}`, `700 34px ${CARD.display}`, `500 28px ${CARD.body}`, `700 28px ${CARD.body}`, `48px ${CARD.brush}`
-            ].map(font => document.fonts.load(font, '武士道将軍覇討商門大日本京江坂令 Ag 0123')).concat(document.fonts.ready)).catch(() => {});
+            ].map(font => document.fonts.load(font, '武士道将軍覇討商門大日本京江坂令戦勝 Ag 0123')).concat(document.fonts.ready)).catch(() => {});
         }
         
         function roundRectPath(ctx, x, y, w, h, r) {
@@ -11649,6 +12282,25 @@
             ctx.beginPath(); ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2); ctx.stroke();
         }
         
+        // A team logo drawn big: the full-size Sleeper avatar when there is one (thumbnails blur), greyed out when beaten
+        async function drawLogo(ctx, url, x, y, size, ring, dim = false) {
+            const full = url?.replace('/avatars/thumbs/', '/avatars/');
+            let img = await cardImage(full);
+            if (!img && full !== url) img = await cardImage(url);
+            ctx.save();
+            ctx.beginPath(); ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2); ctx.closePath();
+            ctx.fillStyle = CARD.ai; ctx.fill();
+            if (img) {
+                ctx.clip();
+                if (dim && 'filter' in ctx) ctx.filter = 'grayscale(1)';
+                ctx.drawImage(img, x, y, size, size);
+                ctx.filter = 'none';
+            }
+            ctx.restore();
+            ctx.strokeStyle = ring; ctx.lineWidth = 7;
+            ctx.beginPath(); ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2); ctx.stroke();
+        }
+
         function drawSeal(ctx, kanji, tier, cx, cy, size) {
             const rim = { common: CARD.sumi, rare: '#a9a7a0', legendary: CARD.kin, shame: CARD.soft }[tier] || CARD.sumi;
             ctx.fillStyle = tier === 'shame' ? '#8c7f74' : CARD.shu;
@@ -11893,16 +12545,21 @@
                         const cy = y + rowH / 2;
                         ctx.textBaseline = 'middle';
                         const [a, b] = game.sides;
-                        await drawAvatar(ctx, a.avatar, box.left, cy - 18, 36, a.won ? CARD.shu : CARD.line);
-                        await drawAvatar(ctx, b.avatar, box.right - 36, cy - 18, 36, b.won ? CARD.shu : CARD.line);
+                        const lit = s => (s.won || game.pending) && !s.tbd;
+                        for (const [s, x] of [[a, box.left], [b, box.right - 36]]) {
+                            if (s.tbd) {
+                                ctx.strokeStyle = CARD.line; ctx.lineWidth = 3; ctx.setLineDash([5, 5]);
+                                ctx.beginPath(); ctx.arc(x + 18, cy, 16, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+                            } else await drawAvatar(ctx, s.avatar, x, cy - 18, 36, s.won ? CARD.shu : CARD.line);
+                        }
                         ctx.font = `800 30px ${CARD.display}`;
-                        ctx.textAlign = 'right'; ctx.fillStyle = a.won ? CARD.sumi : CARD.soft; ctx.fillText(a.score, mid - 22, cy);
-                        ctx.textAlign = 'left'; ctx.fillStyle = b.won ? CARD.sumi : CARD.soft; ctx.fillText(b.score, mid + 22, cy);
+                        ctx.textAlign = 'right'; ctx.fillStyle = lit(a) ? CARD.sumi : CARD.soft; ctx.fillText(a.score, mid - 22, cy);
+                        ctx.textAlign = 'left'; ctx.fillStyle = lit(b) ? CARD.sumi : CARD.soft; ctx.fillText(b.score, mid + 22, cy);
                         ctx.textAlign = 'center'; ctx.fillStyle = CARD.line; ctx.fillText('–', mid, cy);
                         const nameW = mid - 22 - 100 - (box.left + 50) - 14;
-                        ctx.font = `${a.won ? 700 : 500} 25px ${CARD.body}`; ctx.fillStyle = a.won ? CARD.sumi : CARD.soft; ctx.textAlign = 'left';
+                        ctx.font = `${a.won ? 700 : 500} 25px ${CARD.body}`; ctx.fillStyle = lit(a) ? CARD.sumi : CARD.soft; ctx.textAlign = 'left';
                         ctx.fillText(fitText(ctx, a.name, nameW), box.left + 50, cy);
-                        ctx.font = `${b.won ? 700 : 500} 25px ${CARD.body}`; ctx.fillStyle = b.won ? CARD.sumi : CARD.soft; ctx.textAlign = 'right';
+                        ctx.font = `${b.won ? 700 : 500} 25px ${CARD.body}`; ctx.fillStyle = lit(b) ? CARD.sumi : CARD.soft; ctx.textAlign = 'right';
                         ctx.fillText(fitText(ctx, b.name, nameW), box.right - 50, cy);
                         y += rowH;
                     }
@@ -11926,6 +12583,119 @@
                         ctx.fillText(fitText(ctx, t.sub || '', tileW - valueW - 50), x + 18 + valueW + 14, ty + 61);
                     });
                     y += Math.ceil(block.tiles.length / 2) * (tileH + gap) + 6;
+                } else if (block.type === 'clash') {
+                    // Two war banners (nobori) in clan colors carrying each team's logo, crossed katanas between them
+                    const colW = 320, mid = W / 2, top = y + 14, bh = 238;
+                    const done = block.status !== 'upcoming';
+                    const colorOf = i => block.sides[i].color || (i ? CARD.ai : CARD.shu);
+                    // katanas first, so the banners and kanji sit on top
+                    ctx.save();
+                    ctx.lineCap = 'round';
+                    [[-1, 1], [1, 1]].forEach(([dx]) => {
+                        const x1 = mid - dx * 150, y1 = top + 226, x2 = mid + dx * 130, y2 = top + 6;
+                        ctx.strokeStyle = CARD.sumi; ctx.lineWidth = 16;
+                        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 + (x2 - x1) * 0.22, y1 + (y2 - y1) * 0.22); ctx.stroke();
+                        ctx.strokeStyle = '#a9a7a0'; ctx.lineWidth = 9;
+                        ctx.beginPath(); ctx.moveTo(x1 + (x2 - x1) * 0.25, y1 + (y2 - y1) * 0.25); ctx.lineTo(x2, y2); ctx.stroke();
+                        const gx = x1 + (x2 - x1) * 0.235, gy = y1 + (y2 - y1) * 0.235;
+                        ctx.fillStyle = CARD.kin; ctx.beginPath(); ctx.ellipse(gx, gy, 18, 9, Math.atan2(y2 - y1, x2 - x1) + Math.PI / 2, 0, Math.PI * 2); ctx.fill();
+                    });
+                    ctx.restore();
+                    for (const [i, s] of block.sides.entries()) {
+                        const cx = i ? box.right - colW / 2 : box.left + colW / 2;
+                        const bw = 214, bx = cx - bw / 2;
+                        ctx.save();
+                        if (s.lost) ctx.globalAlpha = 0.5;
+                        ctx.fillStyle = colorOf(i);
+                        ctx.beginPath(); ctx.moveTo(bx, top); ctx.lineTo(bx + bw, top); ctx.lineTo(bx + bw, top + bh); ctx.lineTo(cx, top + bh - 42); ctx.lineTo(bx, top + bh); ctx.closePath(); ctx.fill();
+                        ctx.strokeStyle = 'rgba(251, 247, 238, 0.55)'; ctx.lineWidth = 3;
+                        ctx.strokeRect(bx + 12, top + 12, bw - 24, 176);
+                        ctx.fillStyle = CARD.sumi;
+                        ctx.fillRect(bx - 12, top - 14, 7, bh + 14);                    // pole
+                        ctx.fillRect(bx - 16, top - 14, bw + 28, 9);                    // crossbar
+                        ctx.beginPath(); ctx.arc(bx - 8.5, top - 18, 8, 0, Math.PI * 2); ctx.fill();
+                        ctx.restore();
+                        await drawLogo(ctx, s.avatar, cx - 68, top + 24, 136, CARD.paper, s.lost);
+                        ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+                        ctx.font = `700 21px ${CARD.body}`; ctx.fillStyle = CARD.paper;
+                        if ('letterSpacing' in ctx) ctx.letterSpacing = '4px';
+                        ctx.fillText(`SEED ${s.seed}`, cx + 2, top + 194);
+                        if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+                        if (s.won) {
+                            // victory hanko stamped on the banner's corner
+                            const sx = bx + bw - 6, sy = top + 22;
+                            ctx.save(); ctx.translate(sx, sy); ctx.rotate(-0.12);
+                            ctx.fillStyle = CARD.shu; roundRectPath(ctx, -34, -34, 68, 68, 8); ctx.fill();
+                            ctx.strokeStyle = CARD.paper; ctx.lineWidth = 3; roundRectPath(ctx, -28, -28, 56, 56, 5); ctx.stroke();
+                            ctx.fillStyle = CARD.paper; ctx.font = `44px ${CARD.brush}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                            ctx.fillText('勝', 0, 2);
+                            ctx.restore();
+                            ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+                        }
+                        ctx.font = `800 32px ${CARD.display}`; ctx.fillStyle = s.lost ? CARD.soft : CARD.sumi;
+                        wrapLines(ctx, s.name, colW - 10).slice(0, 2).forEach((line, n) => ctx.fillText(line, cx, top + bh + 46 + n * 38));
+                    }
+                    // the kanji between the banners
+                    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                    ctx.font = `132px ${CARD.brush}`;
+                    ctx.lineWidth = 14; ctx.strokeStyle = CARD.washi; ctx.lineJoin = 'round';
+                    ctx.strokeText(block.kanji || '戦', mid, top + 108);
+                    ctx.fillStyle = CARD.shu; ctx.fillText(block.kanji || '戦', mid, top + 108);
+                    ctx.font = `800 30px ${CARD.display}`; ctx.fillStyle = CARD.sumi; ctx.fillText('VS', mid, top + 206);
+                    // scores, or the win-chance bar before kickoff
+                    const rowY = top + bh + 128;
+                    if (done) {
+                        block.sides.forEach((s, i) => {
+                            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                            ctx.font = `800 64px ${CARD.display}`; ctx.fillStyle = s.lost ? CARD.soft : CARD.sumi;
+                            ctx.fillText(s.points.toFixed(1), i ? box.right - colW / 2 : box.left + colW / 2, rowY);
+                        });
+                        ctx.font = `700 22px ${CARD.body}`; ctx.fillStyle = CARD.shu;
+                        if ('letterSpacing' in ctx) ctx.letterSpacing = '5px';
+                        ctx.fillText(block.status === 'final' ? 'FINAL' : 'LIVE', mid, rowY);
+                        if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+                        y = rowY + 52;
+                    } else {
+                        const pa = block.sides[0].prob ?? 0.5;
+                        const barY = rowY - 18, barH = 22, split = box.left + width * pa;
+                        ctx.fillStyle = colorOf(0); roundRectPath(ctx, box.left, barY, split - box.left - 3, barH, 4); ctx.fill();
+                        ctx.fillStyle = colorOf(1); roundRectPath(ctx, split + 3, barY, box.right - split - 3, barH, 4); ctx.fill();
+                        ctx.textBaseline = 'alphabetic';
+                        ctx.font = `800 40px ${CARD.display}`; ctx.fillStyle = CARD.sumi;
+                        ctx.textAlign = 'left'; ctx.fillText(`${Math.round(pa * 100)}%`, box.left, barY + barH + 48);
+                        ctx.textAlign = 'right'; ctx.fillText(`${100 - Math.round(pa * 100)}%`, box.right, barY + barH + 48);
+                        ctx.textAlign = 'center'; ctx.font = `700 19px ${CARD.body}`; ctx.fillStyle = CARD.soft;
+                        if ('letterSpacing' in ctx) ctx.letterSpacing = '4px';
+                        ctx.fillText('WIN CHANCE', mid, barY + barH + 40);
+                        if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+                        y = barY + barH + 66;
+                    }
+                    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+                } else if (block.type === 'tape') {
+                    const rowH = 43, mid = W / 2, valueW = mid - 135 - (box.left + 22);
+                    const colors = (block.colors || []).map((c, i) => c || (i ? CARD.ai : CARD.shu));
+                    for (const [label, a, b, best] of block.rows) {
+                        if (y + rowH > box.bottom) break;
+                        const cy = y + rowH / 2;
+                        ctx.textBaseline = 'middle';
+                        ctx.textAlign = 'center'; ctx.font = `700 17px ${CARD.body}`; ctx.fillStyle = CARD.soft;
+                        if ('letterSpacing' in ctx) ctx.letterSpacing = '3px';
+                        ctx.fillText(label.toUpperCase(), mid, cy);
+                        if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+                        [[a, 'a', box.left + 22, 'left', box.left], [b, 'b', box.right - 22, 'right', box.right - 7]].forEach(([value, key, x, align, barX], i) => {
+                            const top = best === key;
+                            ctx.textAlign = align;
+                            ctx.font = top ? `800 27px ${CARD.display}` : `500 25px ${CARD.body}`;
+                            ctx.fillStyle = top ? CARD.sumi : CARD.soft;
+                            ctx.fillText(fitText(ctx, value, valueW), x, cy);
+                            if (top) { ctx.fillStyle = colors[i]; ctx.fillRect(barX, y + 9, 7, rowH - 18); }
+                        });
+                        ctx.strokeStyle = CARD.line; ctx.lineWidth = 1.5; ctx.setLineDash([5, 6]);
+                        ctx.beginPath(); ctx.moveTo(box.left, y + rowH); ctx.lineTo(box.right, y + rowH); ctx.stroke(); ctx.setLineDash([]);
+                        y += rowH;
+                    }
+                    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+                    y += 10;
                 } else if (block.type === 'image') {
                     const room = box.bottom - y - (block.reserve || 0);
                     const scale = Math.min(width / block.source.width, room / block.source.height);
@@ -12045,6 +12815,8 @@
                 };
             }
             if (type === 'commish') return commishSpec();
+            if (type === 'bracket') return bracketSpec();
+            if (type === 'battle') return battleSpec(Number(arg));
             if (type === 'recap' && lastRecapText) {
                 const entry = leagueArchive[leagueArchive.length - 1];
                 return { eyebrow: `Week ${entry?.lastFinishedWeek || ''} recap`, title: "Mike's Take", stamp: '語', blocks: [{ type: 'text', text: lastRecapText, size: 32 }] };
@@ -12131,6 +12903,7 @@
         
         async function shareCard(type, arg) {
             if (type === 'map' && mapHistory) arg = await paintMap(document.createElement('canvas'), mapStep);
+            if (type === 'battle') await loadBattleNames();
             const spec = cardSpec(type, arg);
             if (!spec) { alert('That card isn’t ready yet. Give it a second and try again.'); return; }
             const sizes = spec.sizes || ['portrait', 'square'];
@@ -12252,6 +13025,7 @@
         
         const SUBTAB_RULES = [
             [/^War Room$/, null],                       // header with the team picker: always visible
+            [/^Playoffs/, 'Playoffs'],
             [/Power Rankings$/, 'Power Rankings'],
             [/^Commissioner's Recap/, "Commissioner's Recap"],
             [/New Honors$/, 'This Week'],
