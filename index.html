@@ -4947,6 +4947,31 @@
             return seasons.reverse(); // Return chronologically (oldest first)
         }
 
+        // Sleeper's matchup ids for a playoff week can lag behind the bracket: until the week locks they still follow the
+        // regular-season schedule. So playoff weeks are re-paired from the winners and losers brackets (ids 1000+ and
+        // 2000+). Teams with no bracket game that week have no game. Does nothing when the brackets don't cover the week.
+        function repairPlayoffPairings(weekMatchups, week, league, winners, losers) {
+            const start = league?.settings?.playoff_week_start || 15;
+            if (!Array.isArray(weekMatchups) || !weekMatchups.length || week < start) return;
+            const assigned = {};
+            [[winners, 1000], [losers, 2000]].forEach(([bracket, base]) => {
+                if (!Array.isArray(bracket) || !bracket.length) return;
+                const rounds = Math.max(...bracket.map(g => g.r || 0));
+                bracket.forEach(g => {
+                    if (g.t1 == null || g.t2 == null) return;
+                    if (!playoffRoundWeeks({ league, playoffWeekStart: start }, g.r, rounds).includes(week)) return;
+                    assigned[g.t1] = base + g.m;
+                    assigned[g.t2] = base + g.m;
+                });
+            });
+            if (!Object.keys(assigned).length) return;
+            const complete = Array.isArray(losers);   // without the losers bracket, leave unmatched teams as Sleeper has them
+            weekMatchups.forEach(m => {
+                if (m.roster_id in assigned) m.matchup_id = assigned[m.roster_id];
+                else if (complete) m.matchup_id = null;
+            });
+        }
+
         async function fetchPlayoffBracket(leagueId) {
             try {
                 const response = await fetch(`https://api.sleeper.app/v1/league/${leagueId}/winners_bracket`);
@@ -5043,7 +5068,8 @@
                 const seasonRequests = seasons.map(s => Promise.all([
                     fetchLeagueRosters(s.leagueId),
                     fetchAllMatchups(s.leagueId, 18),
-                    fetchPlayoffBracket(s.leagueId)
+                    fetchPlayoffBracket(s.leagueId),
+                    fetchLosersPlayoffBracket(s.leagueId)
                 ]));
                 
                 // Only the current pot cycle counts toward dynasty points; every season is kept for history
@@ -5054,7 +5080,8 @@
                 // Process each season
                 for (const [seasonIndex, seasonData] of seasons.entries()) {
                     const { season, league } = seasonData;
-                    const [seasonRosters, seasonMatchups, winnersBracket] = await seasonRequests[seasonIndex];
+                    const [seasonRosters, seasonMatchups, winnersBracket, losersBracket] = await seasonRequests[seasonIndex];
+                    seasonMatchups.forEach(w => repairPlayoffPairings(w.matchups, w.week, league, winnersBracket, losersBracket));
                     
                     // Snapshot totals so this season's share can be worked out afterwards
                     const before = {};
@@ -5375,11 +5402,13 @@
                     fetchLeagueRosters(s.leagueId),
                     fetchLeagueUsers(s.leagueId),
                     fetchAllMatchups(s.leagueId, 18),
-                    fetchPlayoffBracket(s.leagueId)
+                    fetchPlayoffBracket(s.leagueId),
+                    fetchLosersPlayoffBracket(s.leagueId)
                 ]));
                 for (const [seasonIndex, seasonData] of seasons.entries()) {
                     const { season, league } = seasonData;
-                    const [seasonRosters, seasonUsers, seasonMatchups, winnersBracket] = await seasonRequests[seasonIndex];
+                    const [seasonRosters, seasonUsers, seasonMatchups, winnersBracket, losersBracket] = await seasonRequests[seasonIndex];
+                    seasonMatchups.forEach(w => repairPlayoffPairings(w.matchups, w.week, league, winnersBracket, losersBracket));
                     
                     // Build user map
                     seasonUsers.forEach(u => {
@@ -6132,6 +6161,10 @@
                 const response = await fetch(`https://api.sleeper.app/v1/league/${leagueId}/matchups/${week}`);
                 if (!response.ok) throw new Error('Could not load matchups');
                 const matchups = await response.json();
+                if (week >= (league.settings.playoff_week_start || 15)) {
+                    const [winners, losers] = await Promise.all([fetchPlayoffBracket(leagueId), fetchLosersPlayoffBracket(leagueId)]);
+                    repairPlayoffPairings(matchups, week, league, winners, losers);
+                }
                 
                 liveWeekData = { week, league, rosters, matchups };
                 renderLiveWeek();
