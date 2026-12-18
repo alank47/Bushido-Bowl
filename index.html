@@ -2313,6 +2313,18 @@
         .adv-arrow { color: var(--matsu); font-weight: 700; margin-right: 4px; }
         .adv-best strong { color: var(--matsu); margin-left: 4px; }
         .adv-keep { color: var(--line); }
+        .adv-wx { display: inline-block; font-size: 0.68rem; font-weight: 700; padding: 1px 6px; border-radius: 3px; margin-left: 6px; vertical-align: 1px; white-space: nowrap; cursor: help; }
+        .adv-wx.down { background: rgba(179, 54, 43, 0.12); color: var(--shu); }
+        .adv-wx.up { background: rgba(61, 107, 76, 0.12); color: var(--matsu); }
+        .adv-weather { margin: 6px 0 14px; }
+        .adv-wx-note { margin: 4px 0 10px; color: var(--sumi-soft); }
+        .adv-wx-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+        .adv-wx-game { padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
+        .adv-wx-dome { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 10px; font-size: 0.86rem; align-items: baseline; }
+        .adv-wx-players small, .adv-wx-dome small { font-size: 0.62rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ai); }
+        .adv-wx-cond { margin: 4px 0 6px; font-weight: 600; }
+        .adv-wx-players { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 0.86rem; }
+        .adv-wx-players .theirs { color: var(--sumi-soft); font-style: italic; }
         @media (max-width: 640px) {
             .adv-row { grid-template-columns: 40px minmax(0, 1fr) 48px; }
             .adv-best { grid-column: 2 / -1; font-size: 0.86rem; }
@@ -6189,7 +6201,7 @@
                 
                 // Only during this league's season, while fantasy games are being played
                 const week = state.week;
-                if (league.status !== 'in_season' || String(state.season) !== String(league.season) ||
+                if (!['in_season', 'post_season'].includes(league.status) || String(state.season) !== String(league.season) ||
                     state.season_type !== 'regular' || !week || week > 18) {
                     section.hidden = true;
                     return;
@@ -7680,7 +7692,7 @@
             const section = document.getElementById('recapSection');
             const content = document.getElementById('recapContent');
             const entry = leagueArchive[leagueArchive.length - 1];
-            if (!entry || entry.league.status !== 'in_season') { section.hidden = true; return; }
+            if (!entry || !['in_season', 'post_season'].includes(entry.league.status)) { section.hidden = true; return; }
             
             const week = entry.lastFinishedWeek;
             const weekGames = seasonGames(entry).filter(g => g.week === week);
@@ -10353,14 +10365,121 @@
         const ADVISOR_TTL = 5 * 60 * 1000;
         const ADVISOR_OUT = ['Out', 'IR', 'PUP', 'Sus', 'NA', 'DNR', 'COV'];
 
+        // Weather: how conditions move scoring, as a percent change vs. a player's own average
+        // (Fantasy Points' study of NFL regular seasons 2001–2026; DEF is the mirror image of team scoring)
+        const WEATHER_EFFECTS = {
+            rain:    { QB: -10.2, RB: -4.2, WR: -8.4, TE: -8.3, K: -5.6,  DEF: 8.3 },
+            snow:    { QB: -5.9,  RB: 8.1,  WR: -5.2, TE: -8.6, K: -16.2, DEF: -0.2 },
+            wind:    { QB: -4.8,  RB: -0.9, WR: -4.5, TE: -2.2, K: -5.7,  DEF: 4.8 },
+            cold:    { QB: -4.2,  RB: 2.9,  WR: -4.2, TE: -2.8, K: -8.3,  DEF: 4.7 },
+            heat:    { QB: 2.0,   RB: -8.0, WR: -0.4, TE: -6.3, K: 0.3,   DEF: -1.1 },
+            perfect: { QB: 1.8,   RB: 0.2,  WR: 0.3,  TE: 2.5,  K: 1.4,   DEF: -1.0 },
+            dome:    { QB: 3.1,   RB: 2.2,  WR: 4.1,  TE: -0.3, K: 4.6,   DEF: -4.1 }
+        };
+        const WEATHER_LABELS = { rain: 'Rain', snow: 'Snow', wind: 'Wind', cold: 'Cold', heat: 'Heat', perfect: 'Perfect outdoor', dome: 'Dome' };
+        const WEATHER_ICONS = { rain: '🌧', snow: '❄', wind: '💨', cold: '🥶', heat: '🔥', perfect: '☀', dome: '🏟' };
+        // Home stadiums by ESPN team code (neutral-site games look their city up instead)
+        const STADIUMS = {
+            ARI: [33.528, -112.263], ATL: [33.755, -84.401], BAL: [39.278, -76.623], BUF: [42.774, -78.787], CAR: [35.226, -80.853],
+            CHI: [41.862, -87.617], CIN: [39.095, -84.516], CLE: [41.506, -81.700], DAL: [32.747, -97.093], DEN: [39.744, -105.020],
+            DET: [42.340, -83.046], GB: [44.501, -88.062], HOU: [29.685, -95.411], IND: [39.760, -86.164], JAX: [30.324, -81.637],
+            KC: [39.049, -94.484], LV: [36.091, -115.183], LAC: [33.954, -118.339], LAR: [33.954, -118.339], MIA: [25.958, -80.239],
+            MIN: [44.974, -93.258], NE: [42.091, -71.264], NO: [29.951, -90.081], NYG: [40.814, -74.074], NYJ: [40.814, -74.074],
+            PHI: [39.901, -75.168], PIT: [40.447, -80.016], SF: [37.403, -121.970], SEA: [47.595, -122.332], TB: [27.976, -82.503],
+            TEN: [36.167, -86.771], WSH: [38.908, -76.865]
+        };
+        const ESPN_TO_SLEEPER = { WSH: 'WAS' };
+
+        // This week's forecast for every game that hasn't kicked off, keyed by Sleeper team code
+        async function fetchAdvisorWeather(season, week) {
+            const board = await fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=${week}&dates=${season}`).then(r => r.json());
+            const games = [];
+            for (const event of board.events || []) {
+                const comp = event.competitions?.[0];
+                if (!comp || event.status?.type?.state !== 'pre') continue;
+                const teams = comp.competitors.map(c => ESPN_TO_SLEEPER[c.team.abbreviation] || c.team.abbreviation);
+                const home = comp.competitors.find(c => c.homeAway === 'home')?.team.abbreviation;
+                const venue = comp.venue || {};
+                const game = { teams, label: event.shortName, kickoff: new Date(event.date), venue: venue.fullName || '' };
+                // SoFi's fixed canopy plays like a dome even though ESPN lists it as open air
+                if (venue.indoor || /sofi/i.test(game.venue)) { game.condition = 'dome'; games.push(game); continue; }
+                let spot = comp.neutralSite ? null : STADIUMS[home];
+                if (!spot && venue.address?.city) {
+                    const hit = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(venue.address.city)}&count=1`).then(r => r.json()).catch(() => null);
+                    if (hit?.results?.[0]) spot = [hit.results[0].latitude, hit.results[0].longitude];
+                }
+                if (!spot) continue;
+                game.spot = spot;
+                games.push(game);
+            }
+            const outdoor = games.filter(g => g.spot && g.kickoff - Date.now() < 15 * 864e5);
+            if (outdoor.length) {
+                const url = `https://api.open-meteo.com/v1/forecast?latitude=${outdoor.map(g => g.spot[0]).join(',')}&longitude=${outdoor.map(g => g.spot[1]).join(',')}`
+                    + '&hourly=temperature_2m,precipitation,snowfall,precipitation_probability,wind_speed_10m&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=UTC&forecast_days=16';
+                let data = await fetch(url).then(r => r.json());
+                if (!Array.isArray(data)) data = [data];
+                outdoor.forEach((g, i) => {
+                    const h = data[i]?.hourly;
+                    if (!h) return;
+                    // Kickoff hour through the next three hours
+                    const start = new Date(g.kickoff); start.setUTCMinutes(0, 0, 0);
+                    const idx = [0, 1, 2, 3].map(k => h.time.indexOf(new Date(start.getTime() + k * 36e5).toISOString().slice(0, 13) + ':00')).filter(k => k >= 0);
+                    if (!idx.length) return;
+                    const avg = arr => idx.reduce((s, k) => s + (arr[k] ?? 0), 0) / idx.length;
+                    const sum = arr => idx.reduce((s, k) => s + (arr[k] ?? 0), 0);
+                    g.temp = avg(h.temperature_2m);
+                    g.wind = avg(h.wind_speed_10m);
+                    g.precip = sum(h.precipitation);
+                    g.snow = sum(h.snowfall);
+                    g.chance = Math.max(...idx.map(k => h.precipitation_probability?.[k] ?? 0));
+                    const wet = g.precip >= 0.5 || (g.chance >= 50 && g.precip >= 0.1);
+                    // A 60% chance of rain gets 60% of the rain effect; a soaking forecast gets all of it
+                    g.sureness = wet ? (g.precip >= 2 ? 1 : Math.min(1, Math.max(0.5, g.chance / 100))) : 1;
+                    g.condition = wet ? (g.snow > 0 && g.temp <= 36 ? 'snow' : 'rain')
+                        : Math.round(g.temp) <= 39 ? 'cold' : Math.round(g.temp) > 85 ? 'heat' : g.wind < 10 ? 'perfect' : null;
+                    g.windy = g.wind >= 10;
+                });
+            }
+            const byTeam = {};
+            games.filter(g => g.condition || g.windy).forEach(g => g.teams.forEach(t => { byTeam[t] = g; }));
+            return byTeam;
+        }
+
+        // Percent change to a projection from the game's weather. Wind stacks at half strength on top of rain,
+        // snow or temperature, since those samples already include plenty of windy games.
+        function weatherEffect(game, position) {
+            if (!game) return 0;
+            const pos = WEATHER_EFFECTS.dome[position] != null ? position : null;
+            if (!pos) return 0;
+            let pct = game.condition ? WEATHER_EFFECTS[game.condition][pos] * (game.sureness || 1) : 0;
+            if (game.windy && game.condition !== 'dome') pct += WEATHER_EFFECTS.wind[pos] * (game.condition ? 0.5 : 1);
+            return pct;
+        }
+
+        function weatherSummary(game) {
+            if (!game) return '';
+            if (game.condition === 'dome') return 'Indoors';
+            const bits = [`${Math.round(game.temp)}°F`];
+            if (game.condition === 'rain' || game.condition === 'snow') bits.push(`${game.condition} ${Math.round(game.chance || 100)}%`);
+            bits.push(`wind ${Math.round(game.wind)} mph`);
+            return bits.join(', ');
+        }
+
+        function weatherTag(game) {
+            if (!game) return '';
+            const kinds = [game.condition, game.windy && game.condition !== 'dome' ? 'wind' : null].filter(Boolean).filter((k, i, a) => a.indexOf(k) === i);
+            return kinds.map(k => `${WEATHER_ICONS[k]} ${WEATHER_LABELS[k]}`).join(' + ');
+        }
+
         async function fetchAdvisorWeek() {
             const leagueId = sessionStorage.getItem('leagueId');
             const [state, league] = await Promise.all([fetch('https://api.sleeper.app/v1/state/nfl').then(r => r.json()), fetchLeague(leagueId)]);
             const week = state.week;
-            if (league.status !== 'in_season' || String(state.season) !== String(league.season) || state.season_type !== 'regular' || !week || week > 18) return null;
+            if (!['in_season', 'post_season'].includes(league.status) || String(state.season) !== String(league.season) || state.season_type !== 'regular' || !week || week > 18) return null;
             const key = `${leagueId}:${state.season}:${week}`;
             if (advisorCache?.key === key && Date.now() - advisorCache.at < ADVISOR_TTL) return advisorCache;
             const positions = ['QB', 'RB', 'WR', 'TE', 'K', 'DEF'].map(p => `position%5B%5D=${p}`).join('&');
+            const weatherLoad = fetchAdvisorWeather(state.season, week).catch(error => { console.error('Weather error:', error); return null; });
             const [proj, matchups] = await Promise.all([
                 fetch(`https://api.sleeper.app/projections/nfl/${state.season}/${week}?season_type=regular&${positions}`).then(r => {
                     if (!r.ok) throw new Error('Projections are unavailable right now');
@@ -10384,7 +10503,8 @@
                 if (!used) pts = stats.pts_half_ppr ?? stats.pts_ppr ?? 0;
                 byPlayer[row.player_id] = { pts: Math.max(0, pts), opponent: row.opponent || null, team: row.team || null };
             });
-            advisorCache = { key, at: Date.now(), week, league, proj: byPlayer, teamsPlaying, matchups };
+            const weather = await weatherLoad;
+            advisorCache = { key, at: Date.now(), week, league, proj: byPlayer, teamsPlaying, matchups, weather };
             return advisorCache;
         }
 
@@ -10400,8 +10520,12 @@
             if (bye || (status && ADVISOR_OUT.includes(status))) pts = 0;
             else if (status === 'Doubtful') pts *= 0.3;
             const locked = livePoints != null && livePoints !== 0;   // already playing: can't be moved
+            const base = pts;
+            const game = !locked && team ? wk.weather?.[team] || null : null;
+            const wx = game ? weatherEffect(game, position) : 0;
+            pts *= 1 + wx / 100;
             const name = position === 'DEF' ? `${p.last_name || id} D/ST` : p.first_name ? `${p.first_name} ${p.last_name}` : id;
-            return { id, name, position, team: team || 'FA', opponent: row?.opponent || null, pts, raw: row?.pts ?? 0, status, bye, locked, live: livePoints || 0 };
+            return { id, name, position, team: team || 'FA', opponent: row?.opponent || null, pts, base, wx, game, raw: row?.pts ?? 0, status, bye, locked, live: livePoints || 0 };
         }
 
         // Fill every starting slot: locked players stay put, then the most restrictive slots pick first
@@ -10464,17 +10588,20 @@
             const oppTeam = opp ? data.teams.find(t => t.rosterId === opp.roster_id) : null;
             const f1 = n => n.toFixed(1);
 
-            const side = m => {
+            const side = (m, week = wk) => {
                 const live = m.players_points || {};
-                const current = (m.starters || []).slice(0, slots.length).map(id => (id && id !== '0' ? advisorPlayer(id, wk, players, live[id]) : null));
+                const current = (m.starters || []).slice(0, slots.length).map(id => (id && id !== '0' ? advisorPlayer(id, week, players, live[id]) : null));
                 const reserved = new Set([...(data.teams.find(t => t.rosterId === m.roster_id)?.roster || []).filter(p => p.unavailable).map(p => p.id)]);
-                const pool = (m.players || []).filter(id => !reserved.has(id)).map(id => advisorPlayer(id, wk, players, live[id]));
+                const pool = (m.players || []).filter(id => !reserved.has(id)).map(id => advisorPlayer(id, week, players, live[id]));
                 const best = advisorBestLineup(slots, pool, current);
                 const total = list => list.reduce((s, p) => s + (p ? (p.locked ? p.live + 0 : p.pts) : 0), 0);
                 return { current, best, pool, now: total(current), opt: total(best) };
             };
             const mine = side(me);
             const theirs = opp ? side(opp) : null;
+            const hasWeather = !!wk.weather && Object.keys(wk.weather).length > 0;
+            // The lineup you'd pick ignoring the weather, to point out the calls the forecast changes
+            const dry = hasWeather ? side(me, { ...wk, weather: null }) : null;
             const sd = Math.SQRT2 * POT_SIM.weekSd;
             const chance = (a, b) => normalCdf((a - b) / sd);
 
@@ -10499,6 +10626,39 @@
             const redFlags = mine.current.map((p, i) => ({ p, slot: slots[i] })).filter(x => !x.p || risky(x.p) || x.p.status === 'Questionable');
             const oppFlags = theirs ? theirs.current.map((p, i) => ({ p, slot: slots[i] })).filter(x => !x.p || risky(x.p)) : [];
             const vs = p => (p.opponent ? `${p.team} vs ${p.opponent}` : p.team);
+            const pctText = n => `${n > 0 ? '+' : '−'}${Math.abs(n).toFixed(1)}%`;
+            const wxChip = p => (p && p.game && Math.abs(p.wx) >= 1
+                ? `<span class="adv-wx ${p.wx < 0 ? 'down' : 'up'}" title="${escapeHTML(`${p.game.label}: ${weatherSummary(p.game)}`)}">${WEATHER_ICONS[p.game.condition] || WEATHER_ICONS.wind} ${pctText(p.wx)}</span>` : '');
+
+            // Weather calls: lineup changes that only happen because of the forecast
+            const weatherCalls = [];
+            if (dry) {
+                const dryIds = new Set(dry.best.filter(Boolean).map(p => p.id));
+                const wetIn = mine.best.filter(p => p && !dryIds.has(p.id));
+                const wetOut = dry.best.filter(p => p && !bestIds.has(p.id)).map(p => mine.pool.find(x => x.id === p.id) || p);
+                wetIn.forEach((p, i) => { if (wetOut[i]) weatherCalls.push({ in: p, out: wetOut[i] }); });
+            }
+            // Every game with weather that touches a starter on either side
+            const wxGames = new Map();
+            const addWx = (p, whose) => {
+                if (!p || !p.game || p.locked || p.pts <= 0) return;
+                const key = p.game.label;
+                if (!wxGames.has(key)) wxGames.set(key, { game: p.game, mine: [], theirs: [] });
+                const list = wxGames.get(key)[whose];
+                if (!list.some(x => x.id === p.id)) list.push(p);
+            };
+            mine.best.forEach(p => addWx(p, 'mine'));
+            mine.current.forEach(p => addWx(p, 'mine'));
+            theirs?.current.forEach(p => addWx(p, 'theirs'));
+            const wxList = [...wxGames.values()].filter(g => g.game.condition !== 'perfect' || g.game.windy)
+                .map(g => ({ ...g, swing: [...g.mine, ...g.theirs].reduce((s, p) => s + Math.abs(p.pts - p.base), 0) }))
+                .sort((a, b) => b.swing - a.swing);
+            const wxOutdoor = wxList.filter(g => g.game.condition !== 'dome');
+            const wxDome = wxList.filter(g => g.game.condition === 'dome');
+            const wxNames = (list, opp) => list.map(p => `<span class="${opp ? 'theirs' : ''}">${escapeHTML(p.name)}${opp ? ' <small>opp</small>' : ''} ${wxChip(p)}</span>`).join('');
+            const swingMine = mine.best.reduce((s, p) => s + (p && !p.locked ? p.pts - p.base : 0), 0);
+            const swingTheirs = theirs ? theirs.current.reduce((s, p) => s + (p && !p.locked ? p.pts - p.base : 0), 0) : 0;
+            const kickoffText = d => d.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 
             // Free agents who'd beat the weakest starter they could replace
             const rostered = new Set(data.teams.flatMap(t => t.roster.map(p => p.id)));
@@ -10530,7 +10690,7 @@
             const lineupRows = slots.map((slot, i) => {
                 const cur = mine.current[i], best = mine.best[i];
                 const changed = (cur?.id || null) !== (best?.id || null);
-                const cell = p => (p ? `<span class="adv-name">${escapeHTML(p.name)}</span><span class="adv-meta">${escapeHTML(vs(p))}</span>` : '<span class="adv-name roster-empty">Empty</span>');
+                const cell = p => (p ? `<span class="adv-name">${escapeHTML(p.name)}</span>${wxChip(p)}<span class="adv-meta">${escapeHTML(vs(p))}</span>` : '<span class="adv-name roster-empty">Empty</span>');
                 return `
                     <div class="adv-row ${changed ? 'changed' : ''}">
                         <span class="roster-slot pos-${(SLOT_LABELS[slot] || slot).toLowerCase()}">${SLOT_LABELS[slot] || slot}</span>
@@ -10549,15 +10709,29 @@
                 </div>
                 ${verdict}
                 ${moves.length ? `<ul class="adv-moves">${moves.map(m => `
-                    <li><span class="adv-in">Start</span> <strong>${escapeHTML(m.in.name)}</strong> <span class="adv-meta">${m.in.position} · ${escapeHTML(vs(m.in))} · ${f1(m.in.pts)}</span>
-                    ${m.out ? `<span class="adv-out">over</span> ${escapeHTML(m.out.name)} <span class="adv-meta">${f1(m.out.pts)}${m.out.bye ? ' · bye' : m.out.status ? ` · ${escapeHTML(m.out.status)}` : ''}</span> <span class="adv-gain">+${f1(m.in.pts - m.out.pts)}</span>` : emptySlots ? '<span class="adv-out">in the empty slot</span>' : ''}</li>`).join('')}</ul>` : ''}
+                    <li><span class="adv-in">Start</span> <strong>${escapeHTML(m.in.name)}</strong>${wxChip(m.in)} <span class="adv-meta">${m.in.position} · ${escapeHTML(vs(m.in))} · ${f1(m.in.pts)}</span>
+                    ${m.out ? `<span class="adv-out">over</span> ${escapeHTML(m.out.name)}${wxChip(m.out)} <span class="adv-meta">${f1(m.out.pts)}${m.out.bye ? ' · bye' : m.out.status ? ` · ${escapeHTML(m.out.status)}` : ''}</span> <span class="adv-gain">+${f1(m.in.pts - m.out.pts)}</span>` : emptySlots ? '<span class="adv-out">in the empty slot</span>' : ''}</li>`).join('')}</ul>` : ''}
                 ${redFlags.length ? `<div class="adv-flags"><h3 class="roster-group-title">Red flags in ${isYou ? 'your' : 'their'} lineup</h3><ul>${redFlags.map(x => `<li>${x.p ? `<strong>${escapeHTML(x.p.name)}</strong> (${SLOT_LABELS[x.slot] || x.slot}) ${x.p.bye ? 'is on bye' : `is listed <strong>${escapeHTML(x.p.status)}</strong>`} ` : `<strong>${SLOT_LABELS[x.slot] || x.slot}</strong> slot is empty`}</li>`).join('')}</ul></div>` : ''}
+                ${hasWeather ? `<div class="adv-weather">
+                    <h3 class="roster-group-title">Weather report</h3>
+                    ${weatherCalls.length ? `<ul class="adv-moves">${weatherCalls.map(c => `
+                        <li><span class="adv-in">Weather call</span> <strong>${escapeHTML(c.in.name)}</strong>${wxChip(c.in)} <span class="adv-out">over</span> ${escapeHTML(c.out.name)}${wxChip(c.out)} <span class="adv-meta">${f1(c.in.pts)} vs ${f1(c.out.pts)} after the forecast</span></li>`).join('')}</ul>`
+                        : '<p class="adv-wx-note">The forecast doesn\'t change who should start.</p>'}
+                    <p class="adv-wx-note">Weather moves ${isYou ? 'your' : 'their'} best lineup <strong>${swingMine >= 0 ? '+' : '−'}${f1(Math.abs(swingMine))}</strong>${theirs ? ` and ${escapeHTML(oppTeam?.name || 'the opponent')} <strong>${swingTheirs >= 0 ? '+' : '−'}${f1(Math.abs(swingTheirs))}</strong>` : ''} this week.</p>
+                    ${wxOutdoor.length ? `<div class="adv-wx-games">${wxOutdoor.map(g => `
+                        <div class="adv-wx-game">
+                            <div class="adv-wx-head"><strong>${escapeHTML(g.game.label)}</strong> <span class="adv-meta">${escapeHTML(kickoffText(g.game.kickoff))}</span></div>
+                            <div class="adv-wx-cond">${weatherTag(g.game)} <span class="adv-meta">${escapeHTML(weatherSummary(g.game))}</span></div>
+                            <div class="adv-wx-players">${wxNames(g.mine, false)}${wxNames(g.theirs, true)}</div>
+                        </div>`).join('')}</div>` : ''}
+                    ${wxDome.length ? `<div class="adv-wx-dome"><strong>🏟 Indoors</strong> ${wxNames(wxDome.flatMap(g => g.mine), false)}${wxNames(wxDome.flatMap(g => g.theirs), true)}</div>` : ''}
+                </div>` : ''}
                 <h3 class="roster-group-title">Lineup, slot by slot</h3>
                 <div class="adv-table">${lineupRows}</div>
                 ${pickups.length ? `<h3 class="roster-group-title">Waiver wire help</h3><ul class="adv-moves">${pickups.slice(0, 4).map(x => `
                     <li><span class="adv-in">Add</span> <strong>${escapeHTML(x.p.name)}</strong> <span class="adv-meta">${x.p.position} · ${escapeHTML(vs(x.p))} · ${f1(x.p.pts)}</span> <span class="adv-out">beats</span> ${escapeHTML(x.worst.name)} <span class="adv-gain">+${f1(x.gain)}</span></li>`).join('')}</ul>` : ''}
                 ${theirs && oppFlags.length ? `<div class="adv-flags opp"><h3 class="roster-group-title">Scouting ${escapeHTML(oppTeam?.name || 'the opponent')}</h3><ul>${oppFlags.map(x => `<li>${x.p ? `They're starting <strong>${escapeHTML(x.p.name)}</strong>, who ${x.p.bye ? 'is on bye' : `is listed ${escapeHTML(x.p.status)}`}.` : `Their ${SLOT_LABELS[x.slot] || x.slot} slot is empty.`}</li>`).join('')}</ul></div>` : ''}
-                <p class="race-footnote">Projections are Sleeper's for week ${wk.week}, scored with this league's settings. Out, IR and bye players count as zero, Doubtful at 30%. Players already playing stay where they are. Win chance uses how much weekly scores really swing in this league. Refreshes every 5 minutes.</p>
+                <p class="race-footnote">Projections are Sleeper's for week ${wk.week}, scored with this league's settings. Out, IR and bye players count as zero, Doubtful at 30%.${hasWeather ? ' Weather adjusts each projection by Fantasy Points\' 2001–2026 study of how rain, snow, wind, cold, heat and domes change scoring by position, using the hourly forecast for kickoff at each stadium (Open-Meteo). Rain and snow count in proportion to their chance; wind adds at half strength on top of other conditions. Hover a chip for the forecast.' : ''} Players already playing stay where they are. Win chance uses how much weekly scores really swing in this league. Refreshes every 5 minutes.</p>
             `;
         }
 
@@ -12272,7 +12446,7 @@
             if (!section || !honors || !entry) return;
             const week = entry.lastFinishedWeek;
             const fresh = Object.values(honors.byUser).flatMap(u => u.badges.filter(b => b.season === entry.season && b.week === week).map(b => ({ u, b })));
-            if (entry.league.status !== 'in_season' || !fresh.length) { section.hidden = true; return; }
+            if (!['in_season', 'post_season'].includes(entry.league.status) || !fresh.length) { section.hidden = true; return; }
             document.getElementById('honorsTitle').textContent = `Week ${week} New Honors`;
             document.getElementById('honorsContent').innerHTML = `<ul class="honor-feed">${fresh.map(({ u, b }) => {
                 const badge = BADGE_BY_KEY[b.key];
