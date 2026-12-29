@@ -5021,6 +5021,91 @@
             });
         }
 
+        // Sleeper can take a day or so to write a round's winners into the bracket after scoring the week.
+        // Fill them in from the final scores and move those teams along to their next game.
+        function settleBracket(bracket, seasonMatchups, league) {
+            if (!Array.isArray(bracket) || !bracket.length) return bracket;
+            const scored = league.settings.last_scored_leg || 0;
+            const rounds = Math.max(...bracket.map(g => g.r || 0));
+            const entry = { league, playoffWeekStart: league.settings.playoff_week_start || 15 };
+            const byM = {};
+            bracket.forEach(g => { byM[g.m] = g; });
+            const from = src => (src?.w != null ? byM[src.w]?.w : src?.l != null ? byM[src.l]?.l : null) ?? null;
+            [...bracket].sort((a, b) => a.r - b.r).forEach(g => {
+                if (g.t1 == null) g.t1 = from(g.t1_from);
+                if (g.t2 == null) g.t2 = from(g.t2_from);
+                if (g.w != null || g.t1 == null || g.t2 == null) return;
+                const weeks = playoffRoundWeeks(entry, g.r, rounds);
+                if (weeks[weeks.length - 1] > scored) return;
+                const total = rid => {
+                    const pts = weeks.map(w => seasonMatchups.find(x => x.week === w)?.matchups?.find(m => m.roster_id === rid)?.points);
+                    return pts.some(x => x == null) ? null : pts.reduce((a, b) => a + b, 0);
+                };
+                const a = total(g.t1), b = total(g.t2);
+                if (a == null || b == null || a === b) return;   // a tie is Sleeper's call
+                g.w = a > b ? g.t1 : g.t2;
+                g.l = a > b ? g.t2 : g.t1;
+            });
+            return bracket;
+        }
+
+        // Playoff points each team has locked in, with the week it happened: a berth once the regular season is
+        // over, a championship appearance once a team reaches the final, and the title once the final is won.
+        function postseasonAwards(league, rosters, bracket) {
+            const start = league.settings.playoff_week_start || 15;
+            const complete = league.status === 'complete';
+            if (!complete && (league.settings.last_scored_leg || 0) < start - 1) return [];
+            const awards = [];
+            const hasBracket = Array.isArray(bracket) && bracket.length > 0;
+            const st = r => r.settings || {};
+            const standings = [...rosters].sort((a, b) => (st(b).wins || 0) - (st(a).wins || 0) || pointsForOf(st(b)) - pointsForOf(st(a)));
+            const entrants = hasBracket ? new Set(bracket.flatMap(g => [g.t1_from ? null : g.t1, g.t2_from ? null : g.t2]).filter(t => t != null)) : null;
+            const inField = entrants?.size ? standings.filter(r => entrants.has(r.roster_id)) : standings.slice(0, league.settings.playoff_teams || 6);
+            inField.forEach(r => { if ((st(r).wins || 0) > 0) awards.push({ rosterId: r.roster_id, key: 'playoffBerths', week: start - 1 }); });
+            if (hasBracket) {
+                const rounds = Math.max(...bracket.map(g => g.r || 0));
+                const final = bracket.find(g => g.p === 1) || bracket.find(g => g.r === rounds);
+                const lastWeekOf = r => (r < 1 ? start - 1 : Math.max(...playoffRoundWeeks({ league, playoffWeekStart: start }, r, rounds)));
+                [final.t1, final.t2].forEach(t => { if (t != null) awards.push({ rosterId: t, key: 'championshipAppearances', week: lastWeekOf(final.r - 1) }); });
+                if (final.w != null) awards.push({ rosterId: final.w, key: 'titles', week: lastWeekOf(final.r) });
+            } else if (complete) {
+                // No bracket: fall back to Sleeper's final ranks
+                rosters.forEach(r => {
+                    if (st(r).rank === 1 || st(r).rank === 2) awards.push({ rosterId: r.roster_id, key: 'championshipAppearances', week: null });
+                    if (st(r).rank === 1) awards.push({ rosterId: r.roster_id, key: 'titles', week: null });
+                });
+            }
+            return awards;
+        }
+
+        // Most playoff points each owner can still win this season (null while the field is still open)
+        function postseasonLeft(league, rosters, bracket, awards) {
+            if (league.status === 'complete') return {};
+            if (!awards.length || !Array.isArray(bracket) || !bracket.length) return null;
+            const has = (rid, key) => awards.some(a => a.rosterId === rid && a.key === key);
+            const main = bracketMainPath(bracket);
+            const titleWon = main.some(g => g.final && g.w != null);
+            const left = {};
+            rosters.forEach(r => {
+                const alive = !titleWon && has(r.roster_id, 'playoffBerths') && !main.some(g => g.l === r.roster_id);
+                left[r.owner_id] = alive ? SCORING.titleWin + (has(r.roster_id, 'championshipAppearances') ? 0 : SCORING.championshipAppearance) : 0;
+            });
+            return left;
+        }
+
+        // Both brackets for the week being played, with earlier rounds settled even if Sleeper hasn't caught up
+        async function fetchWeekBrackets(leagueId, league, week) {
+            const [winners, losers] = await Promise.all([fetchPlayoffBracket(leagueId), fetchLosersPlayoffBracket(leagueId)]);
+            const start = league.settings.playoff_week_start || 15;
+            if (Array.isArray(winners) && winners.some(g => g.w == null) && week > start) {
+                const weeks = Array.from({ length: week - start }, (_, i) => start + i);
+                const played = await Promise.all(weeks.map(w => fetch(`https://api.sleeper.app/v1/league/${leagueId}/matchups/${w}`)
+                    .then(async r => ({ week: w, matchups: r.ok ? await r.json() : [] })).catch(() => ({ week: w, matchups: [] }))));
+                settleBracket(winners, played, league);
+            }
+            return [winners, losers];
+        }
+
         async function fetchPlayoffBracket(leagueId) {
             try {
                 const response = await fetch(`https://api.sleeper.app/v1/league/${leagueId}/winners_bracket`);
@@ -5130,6 +5215,7 @@
                 for (const [seasonIndex, seasonData] of seasons.entries()) {
                     const { season, league } = seasonData;
                     const [seasonRosters, seasonMatchups, winnersBracket, losersBracket] = await seasonRequests[seasonIndex];
+                    settleBracket(winnersBracket, seasonMatchups, league);
                     seasonMatchups.forEach(w => repairPlayoffPairings(w.matchups, w.week, league, winnersBracket, losersBracket));
                     
                     // Snapshot totals so this season's share can be worked out afterwards
@@ -5138,7 +5224,6 @@
                         before[id] = COUNTED.map(key => userStats[id][key]);
                     });
                     
-                    const playoffTeams = league.settings.playoff_teams || 6;
                     const playoffWeekStart = league.settings.playoff_week_start || 15;
                     const lastFinishedWeek = league.settings.last_scored_leg || 18;
                     
@@ -5183,65 +5268,14 @@
                             }
                         });
                         
-                        // Check playoff berth
-                        const sortedByWins = [...seasonRosters].sort((a, b) => {
-                            const winsA = a.settings.wins || 0;
-                            const winsB = b.settings.wins || 0;
-                            if (winsB !== winsA) return winsB - winsA;
-                            return (b.settings.fpts || 0) - (a.settings.fpts || 0);
-                        });
-                        const playoffPosition = sortedByWins.findIndex(r => r.roster_id === roster.roster_id);
-                        // Only award berths once the season is over - mid-season standings aren't final
-                        if (league.status === 'complete' && playoffPosition < playoffTeams && wins > 0) {
-                            userStats[userId].playoffBerths++;
-                        }
                     });
                     
-                    // Check championship results using playoff bracket (once per season, outside the roster loop)
-                    if (league.status !== 'complete') {
-                        // Season still in progress - no championship results yet
-                    } else if (winnersBracket && winnersBracket.length > 0) {
-                        // Find the championship game (last round)
-                        const championshipRound = Math.max(...winnersBracket.map(m => m.r || 0));
-                        const championshipGame = winnersBracket.find(m => m.p === 1) || winnersBracket.find(m => m.r === championshipRound);
-                        
-                        if (championshipGame) {
-                            // Find champion roster
-                            const championRosterId = championshipGame.w;
-                            if (championRosterId && rosterMap[championRosterId]) {
-                                const championUserId = rosterMap[championRosterId].owner_id;
-                                if (userStats[championUserId]) {
-                                    userStats[championUserId].titles++;
-                                    userStats[championUserId].championshipAppearances++;
-                                    console.log(`✓ CHAMPION: User ${championUserId}, Roster ${championRosterId}, Season ${season}`);
-                                }
-                            }
-                            
-                            // Find runner-up (loser of championship game)
-                            const runnerUpRosterId = championshipGame.l;
-                            if (runnerUpRosterId && rosterMap[runnerUpRosterId]) {
-                                const runnerUpUserId = rosterMap[runnerUpRosterId].owner_id;
-                                if (userStats[runnerUpUserId]) {
-                                    userStats[runnerUpUserId].championshipAppearances++;
-                                    console.log(`✓ RUNNER-UP: User ${runnerUpUserId}, Roster ${runnerUpRosterId}, Season ${season}`);
-                                }
-                            }
-                        }
-                    } else {
-                        // Fallback to roster.settings.rank if bracket data unavailable
-                        seasonRosters.forEach(roster => {
-                            const userId = roster.owner_id;
-                            const finalRanking = roster.settings.rank || 0;
-                            if (finalRanking === 1 && userStats[userId]) {
-                                userStats[userId].titles++;
-                                userStats[userId].championshipAppearances++;
-                                console.log(`✓ CHAMPION (fallback): User ${userId}, Roster ${roster.roster_id}, Season ${season}`);
-                            } else if (finalRanking === 2 && userStats[userId]) {
-                                userStats[userId].championshipAppearances++;
-                                console.log(`✓ RUNNER-UP (fallback): User ${userId}, Roster ${roster.roster_id}, Season ${season}`);
-                            }
-                        });
-                    }
+                    // Playoff points, as each one is locked in
+                    const postseason = postseasonAwards(league, seasonRosters, winnersBracket);
+                    postseason.forEach(a => {
+                        const stats = userStats[rosterMap[a.rosterId]?.owner_id];
+                        if (stats) stats[a.key]++;
+                    });
                     
                     // This season's counts = totals now minus the snapshot
                     Object.keys(userStats).forEach(id => {
@@ -5260,7 +5294,9 @@
                         complete: league.status === 'complete',
                         regularWeeks,
                         weeksPlayed: league.status === 'complete' ? regularWeeks : Math.min(lastFinishedWeek, regularWeeks),
-                        started: !['pre_draft', 'drafting'].includes(league.status)
+                        started: !['pre_draft', 'drafting'].includes(league.status),
+                        // Most playoff points each team can still add this season
+                        postseasonLeft: postseasonLeft(league, seasonRosters, winnersBracket, postseason)
                     });
                 }
                 
@@ -5457,6 +5493,7 @@
                 for (const [seasonIndex, seasonData] of seasons.entries()) {
                     const { season, league } = seasonData;
                     const [seasonRosters, seasonUsers, seasonMatchups, winnersBracket, losersBracket] = await seasonRequests[seasonIndex];
+                    settleBracket(winnersBracket, seasonMatchups, league);
                     seasonMatchups.forEach(w => repairPlayoffPairings(w.matchups, w.week, league, winnersBracket, losersBracket));
                     
                     // Build user map
@@ -5526,27 +5563,13 @@
                 if (league.status === 'complete') completedSeasons.push(season);
                 
                 // Championship tracking
-                if (league.status === 'complete' && bracket && bracket.length > 0) {
-                    const championshipRound = Math.max(...bracket.map(m => m.r || 0));
-                    const championshipGame = bracket.find(m => m.p === 1) || bracket.find(m => m.r === championshipRound);
-                    
-                    if (championshipGame) {
-                        const championRoster = rosters.find(r => r.roster_id === championshipGame.w);
-                        const runnerUpRoster = rosters.find(r => r.roster_id === championshipGame.l);
-                        
-                        if (championRoster) {
-                            const userId = championRoster.owner_id;
-                            stats.championships[userId].wins++;
-                            stats.championships[userId].appearances++;
-                            stats.championships[userId].seasons.push(season);
-                        }
-                        
-                        if (runnerUpRoster) {
-                            const userId = runnerUpRoster.owner_id;
-                            stats.championships[userId].appearances++;
-                        }
-                    }
-                }
+                const postseason = postseasonAwards(league, rosters, bracket);
+                postseason.forEach(a => {
+                    const champ = stats.championships[rosters.find(r => r.roster_id === a.rosterId)?.owner_id];
+                    if (!champ) return;
+                    if (a.key === 'championshipAppearances') champ.appearances++;
+                    if (a.key === 'titles') { champ.wins++; champ.seasons.push(season); }
+                });
 
                 // Process each roster for season stats
                 rosters.forEach(roster => {
@@ -5566,17 +5589,16 @@
                     }
 
                     // Playoff tracking
-                    const playoffTeams = league.settings.playoff_teams || 6;
                     const sortedByWins = [...rosters].sort((a, b) => {
                         const winsA = a.settings.wins || 0;
                         const winsB = b.settings.wins || 0;
                         if (winsB !== winsA) return winsB - winsA;
-                        return (b.settings.fpts || 0) - (a.settings.fpts || 0);
+                        return pointsForOf(b.settings) - pointsForOf(a.settings);
                     });
                     const seed = sortedByWins.findIndex(r => r.roster_id === roster.roster_id) + 1;
                     
-                    // Only count appearances once the season is over - mid-season standings aren't final
-                    if (league.status === 'complete' && seed <= playoffTeams && wins > 0) {
+                    // Counts once the regular season is over - mid-season standings aren't final
+                    if (postseason.some(a => a.key === 'playoffBerths' && a.rosterId === roster.roster_id)) {
                         stats.playoffStats[userId].appearances++;
                         stats.playoffStats[userId].seeds.push(seed);
                         stats.streaks[userId]?.playoffSeasons.push(season);
@@ -6211,7 +6233,7 @@
                 if (!response.ok) throw new Error('Could not load matchups');
                 const matchups = await response.json();
                 if (week >= (league.settings.playoff_week_start || 15)) {
-                    const [winners, losers] = await Promise.all([fetchPlayoffBracket(leagueId), fetchLosersPlayoffBracket(leagueId)]);
+                    const [winners, losers] = await fetchWeekBrackets(leagueId, league, week);
                     repairPlayoffPairings(matchups, week, league, winners, losers);
                 }
                 
@@ -8260,8 +8282,10 @@
                 const st = current.rosters.find(r => r.owner_id === id)?.settings || {};
                 return (st.fpts || 0) + (st.fpts_decimal || 0) / 100;
             });
-            const baseTotals = leaderboard.map(e => e.points + (bonus[e.userId]?.points || 0));
             const inProgress = !meta.complete;
+            // The simulation hands out this season's playoff points itself, so take back any already on the board
+            const banked = e => (inProgress ? postseasonPoints(e.breakdown?.bySeason?.[meta.season]) : 0);
+            const baseTotals = leaderboard.map(e => e.points - banked(e) + (bonus[e.userId]?.points || 0));
             const futureSeasons = Math.max(0, finalSeason - meta.season);
             // In the playoffs, play out the real bracket (decided games stay decided) instead of a made-up one
             const plan = inProgress && meta.weeksPlayed >= regularWeeks ? bracketPlan(current, index, ownerOfRoster) : null;
@@ -8445,8 +8469,11 @@
             const futureSeasons = Math.max(0, finalSeason - current.season);
             const currentWeeksLeft = current.complete ? 0 : current.regularWeeks - current.weeksPlayed;
             const weeksLeft = currentWeeksLeft + futureSeasons * current.regularWeeks;
-            const postseasonsLeft = (current.complete ? 0 : 1) + futureSeasons;
-            const maxRemaining = weeksLeft * weeklyMax + postseasonsLeft * postseasonMax;
+            // Once the playoff field is set, what's left this season depends on the team
+            const leftNow = id => (current.complete ? 0 : current.postseasonLeft ? current.postseasonLeft[id] || 0 : postseasonMax);
+            const remainingFor = id => weeksLeft * weeklyMax + futureSeasons * postseasonMax + leftNow(id);
+            const maxRemaining = Math.max(...leaderboard.map(e => remainingFor(e.userId)));
+            const minRemaining = Math.min(...leaderboard.map(e => remainingFor(e.userId)));
             
             const weeksPlayedTotal = seasonMeta.reduce((sum, m) => sum + m.weeksPlayed, 0);
             const completedSeasons = seasonMeta.filter(m => m.complete).map(m => m.season);
@@ -8463,14 +8490,13 @@
                 // Pace: weekly points per regular-season week played, postseason points per finished season
                 const weeklyPoints = b.wins * SCORING.regularSeasonWin + b.highScores * SCORING.highestWeeklyScore;
                 const weeklyRate = weeksPlayedTotal ? weeklyPoints / weeksPlayedTotal : 0;
-                const postseasonPoints = completedSeasons.reduce((sum, season) => {
-                    const c = b.bySeason?.[season];
-                    return sum + (c ? c.playoffBerths * SCORING.playoffBerth + c.championshipAppearances * SCORING.championshipAppearance + c.titles * SCORING.titleWin : 0);
-                }, 0);
-                const postseasonRate = completedSeasons.length ? postseasonPoints / completedSeasons.length : 0;
-                const projected = entry.points + weeklyRate * weeksLeft + postseasonRate * postseasonsLeft;
+                const postseasonTotal = completedSeasons.reduce((sum, season) => sum + postseasonPoints(b.bySeason?.[season]), 0);
+                const postseasonRate = completedSeasons.length ? postseasonTotal / completedSeasons.length : 0;
+                // This season: the usual haul minus what's already banked, and no more than is still there to win
+                const thisPostseason = current.complete ? 0 : Math.min(leftNow(entry.userId), Math.max(0, postseasonRate - postseasonPoints(b.bySeason?.[current.season])));
+                const projected = entry.points + weeklyRate * weeksLeft + postseasonRate * futureSeasons + thisPostseason;
                 
-                const maxPossible = entry.points + maxRemaining;
+                const maxPossible = entry.points + remainingFor(entry.userId);
                 return {
                     ...entry,
                     rank: index + 1,
@@ -8487,7 +8513,7 @@
                 team.projectedRank = i + 1;
             });
             
-            return { seasonMeta, firstSeason, finalSeason, current, futureSeasons, maxRemaining, fullSeasonMax, teams };
+            return { seasonMeta, firstSeason, finalSeason, current, futureSeasons, maxRemaining, minRemaining, fullSeasonMax, teams };
         }
         
         // Who's most likely to win the pot, with the change since last week
@@ -8518,6 +8544,10 @@
             `;
         }
         
+        function postseasonPoints(c) {
+            return c ? c.playoffBerths * SCORING.playoffBerth + c.championshipAppearances * SCORING.championshipAppearance + c.titles * SCORING.titleWin : 0;
+        }
+        
         function scoreCounts(c) {
             return c.wins * SCORING.regularSeasonWin +
                 c.highScores * SCORING.highestWeeklyScore +
@@ -8527,7 +8557,7 @@
         }
         
         function renderPotRace(race) {
-            const { firstSeason, finalSeason, current, maxRemaining, fullSeasonMax, teams } = race;
+            const { firstSeason, finalSeason, current, maxRemaining, minRemaining, fullSeasonMax, teams } = race;
             const currentUser = JSON.parse(sessionStorage.getItem('sleeperUser') || '{}');
             const fmt = n => (Math.round(n * 10) / 10).toLocaleString(undefined, { maximumFractionDigits: 1 });
             const seasonsShown = race.seasonMeta.map(m => m.season);
@@ -8598,7 +8628,7 @@
                     <p class="race-intro">After the ${finalSeason} season, the team with the most dynasty points takes the pot. Every season adds up to <strong>${fmt(fullSeasonMax)}</strong> points per team, so it's far from over.</p>
                     <ol class="race-timeline">${timeline.join('')}</ol>
                     <div class="race-facts">
-                        <div><span class="race-fact-value">${fmt(maxRemaining)}</span><span class="race-fact-label">Points still available to every team</span></div>
+                        <div><span class="race-fact-value">${minRemaining < maxRemaining ? `${fmt(minRemaining)}–${fmt(maxRemaining)}` : fmt(maxRemaining)}</span><span class="race-fact-label">Points still available${minRemaining < maxRemaining ? ', depending on the playoffs' : ' to every team'}</span></div>
                         <div><span class="race-fact-value">${fmt(leader.points)}</span><span class="race-fact-label">${escapeHTML(leader.teamName)} leads</span></div>
                         <div><span class="race-fact-value">${alive} of ${teams.length}</span><span class="race-fact-label">Teams that can still win</span></div>
                         ${race.odds && race.odds.now[currentUser.user_id] !== undefined
@@ -8644,7 +8674,7 @@
                         </thead>
                         <tbody>${tableRows}</tbody>
                     </table>
-                    <p class="race-footnote">${!current.complete ? `* ${current.season} is in progress; playoff points are added when the season ends. ` : ''}"On pace for" projects each team's weekly scoring rate and average postseason haul across the seasons left. "Max possible" assumes a team wins every remaining game, weekly high score and title.</p>
+                    <p class="race-footnote">${!current.complete ? `* ${current.season} is in progress; playoff points are added as teams earn them. ` : ''}"On pace for" projects each team's weekly scoring rate and average postseason haul across the seasons left. "Max possible" assumes a team wins every remaining game, weekly high score and title.</p>
                 </div>
             `;
             renderPathToPot();
@@ -9695,10 +9725,15 @@
                 const topScore = Math.max(...sides.map(x => x.points));
                 const gained = {};
                 games.forEach(g => {
-                    if (g.playoffs) return;   // playoff points land when the season ends
+                    if (g.playoffs) return;   // playoff points are added below
                     [[g.a, g.b], [g.b, g.a]].forEach(([mine, opp]) => {
                         gained[mine.userId] = (gained[mine.userId] || 0) + (mine.points > opp.points ? SCORING.regularSeasonWin : 0) + (mine.points === topScore ? SCORING.highestWeeklyScore : 0);
                     });
+                });
+                const worth = { playoffBerths: SCORING.playoffBerth, championshipAppearances: SCORING.championshipAppearance, titles: SCORING.titleWin };
+                postseasonAwards(entry.league, entry.rosters, entry.bracket).filter(a => a.week === week).forEach(a => {
+                    const id = entry.rosters.find(r => r.roster_id === a.rosterId)?.owner_id;
+                    if (id) gained[id] = (gained[id] || 0) + worth[a.key];
                 });
                 const before = [...lastLeaderboard].sort((a, b) => (b.points - (gained[b.userId] || 0)) - (a.points - (gained[a.userId] || 0)));
                 const odds = potOddsCache?.now;
@@ -10087,7 +10122,7 @@
 
             content.innerHTML = `
                 ${champ ? `<div class="po-champion" style="--clan: ${champ.color || 'var(--kin)'}"><span class="po-champion-seal" aria-hidden="true">覇</span>${avatarImg(champ.avatar)}<div><small>${po.season} Bushidō Bowl Champion</small><strong>${escapeHTML(champ.name)}</strong></div></div>` : ''}
-                <p class="section-note">${champ ? 'The bracket is settled. Every playoff team banked +3 dynasty points, both finalists +5, and the champion +8 more.' : `Every playoff team banks +3 dynasty points when the season ends. Reaching the final adds +5, and the title +8 more. Tap <strong>Battle scroll</strong> on any matchup for a story card narrated by MadManMon.`}</p>
+                <p class="section-note">${champ ? 'The bracket is settled. Every playoff team banked +3 dynasty points, both finalists +5, and the champion +8 more.' : `Every playoff team has banked +3 dynasty points. Reaching the final adds +5, and the title +8 more. Tap <strong>Battle scroll</strong> on any matchup for a story card narrated by MadManMon.`}</p>
                 ${bracket}
                 ${stakes}
                 <div class="share-row">${shareButton('bracket', '', 'Share bracket')}</div>
@@ -10488,7 +10523,7 @@
                 fetch(`https://api.sleeper.app/v1/league/${leagueId}/matchups/${week}`).then(r => (r.ok ? r.json() : []))
             ]);
             if (week >= (league.settings.playoff_week_start || 15)) {
-                const [winners, losers] = await Promise.all([fetchPlayoffBracket(leagueId), fetchLosersPlayoffBracket(leagueId)]);
+                const [winners, losers] = await fetchWeekBrackets(leagueId, league, week);
                 repairPlayoffPairings(matchups, week, league, winners, losers);
             }
             // Projected points in this league's scoring (falls back to Sleeper's half-PPR number)
@@ -12241,12 +12276,15 @@
                     });
                 });
                 
+                const statFor = { playoffBerths: 'berths', championshipAppearances: 'titleGames', titles: 'titles' };
+                postseasonAwards(entry.league, entry.rosters, entry.bracket).forEach(a => {
+                    const id = entry.rosters.find(r => r.roster_id === a.rosterId)?.owner_id;
+                    if (id) { me(id).stats[statFor[a.key]]++; c(id)[statFor[a.key]]++; }
+                });
                 if (complete) {
                     const settings = r => r.settings || {};
                     const pf = r => (settings(r).fpts || 0) + (settings(r).fpts_decimal || 0) / 100;
                     const standings = entry.rosters.filter(r => r.owner_id).sort((a, b) => (settings(b).wins || 0) - (settings(a).wins || 0) || pf(b) - pf(a));
-                    const playoffTeams = entry.league.settings.playoff_teams || 6;
-                    standings.slice(0, playoffTeams).forEach(r => { if ((settings(r).wins || 0) > 0) { me(r.owner_id).stats.berths++; c(r.owner_id).berths++; } });
                     if (standings.length) {
                         award(standings[0].owner_id, 'king', season, null, `${settings(standings[0]).wins}-${settings(standings[0]).losses}`);
                         award(standings[standings.length - 1].owner_id, 'spoon', season, null, `${settings(standings[standings.length - 1]).wins}-${settings(standings[standings.length - 1]).losses}`);
@@ -12257,9 +12295,7 @@
                     const owner = rid => entry.rosters.find(r => r.roster_id === rid)?.owner_id;
                     if (final?.w && final?.l) {
                         const champ = owner(final.w), runner = owner(final.l);
-                        [champ, runner].forEach(id => { if (id) { me(id).stats.titleGames++; c(id).titleGames++; } });
                         if (champ) {
-                            me(champ).stats.titles++; c(champ).titles++;
                             award(champ, 'champion', season, null, `beat ${teamInfo(runner).name}`);
                             if (titleSeasons[champ]?.includes(season - 1)) award(champ, 'backToBack', season, null, `${season - 1} and ${season}`);
                             (titleSeasons[champ] = titleSeasons[champ] || []).push(season);
