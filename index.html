@@ -2332,6 +2332,34 @@
             .adv-player .adv-meta { display: none; }
         }
 
+        /* ---------- Year Over Year ---------- */
+        .yoy-list { list-style: none; margin: 0; padding: 0; }
+        .yoy-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 64px; align-items: center; gap: 6px 18px; padding: 14px 8px; border-bottom: 1px dashed var(--line); }
+        .yoy-row.is-you { background: rgba(179, 54, 43, 0.06); box-shadow: inset 3px 0 0 var(--shu); }
+        .yoy-team { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .yoy-team .team-avatar { width: 36px; height: 36px; flex: none; }
+        .yoy-name { min-width: 0; font-family: var(--font-display); font-weight: 700; overflow-wrap: anywhere; }
+        .yoy-name small { display: block; font-family: var(--font-body); font-weight: 500; font-size: 0.78rem; color: var(--sumi-soft); }
+        .yoy-bar { display: grid; grid-template-columns: 36px minmax(0, 1fr) 40px; align-items: center; gap: 8px; font-size: 0.8rem; font-variant-numeric: tabular-nums; line-height: 1.5; }
+        .yoy-year { color: var(--sumi-soft); }
+        .yoy-track { height: 10px; background: var(--washi-deep); border-radius: 2px; overflow: hidden; }
+        .yoy-fill { display: block; height: 100%; border-radius: 2px; }
+        .yoy-fill.was { background: var(--sumi-soft); opacity: 0.45; }
+        .yoy-fill.now { background: var(--ai); }
+        .yoy-pts { text-align: right; font-weight: 700; }
+        .yoy-diff { text-align: right; font-family: var(--font-display); font-size: 1.3rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+        .yoy-up { color: var(--matsu); }
+        .yoy-down { color: var(--shu); }
+        .yoy-why { grid-column: 1 / -1; padding-left: 46px; font-size: 0.84rem; color: var(--sumi-soft); line-height: 1.6; }
+        .yoy-part { display: inline-block; margin-right: 16px; }
+        .yoy-part b:not(.yoy-up):not(.yoy-down) { color: var(--sumi); }
+        .yoy-pick { display: inline-block; margin-bottom: 8px; }
+        @media (max-width: 640px) {
+            .yoy-row { grid-template-columns: minmax(0, 1fr) auto; }
+            .yoy-bars { grid-column: 1 / -1; grid-row: 2; }
+            .yoy-why { padding-left: 0; }
+        }
+
         .map-quiet {
             color: var(--sumi-soft);
             font-size: 0.88rem;
@@ -4480,6 +4508,12 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Year over year: each team's dynasty points this season against last, and the moves behind it -->
+            <div class="stat-section" id="yoySection" hidden>
+                <h2 class="section-title">Year Over Year</h2>
+                <div id="yoyContent"></div>
+            </div>
             </div>
 
             <!-- Pot Race Tab -->
@@ -4895,6 +4929,8 @@
             requestCache = {};
             potOddsCache = null;
             advisorCache = null;
+            yoyMoves = null;
+            yoySeason = null;
             doorsData = null;
             mapHistory = null;
             if (mapTimer) { clearInterval(mapTimer); mapTimer = null; }
@@ -5435,6 +5471,7 @@
                 loadMikeRecap(race);
                 leaderboardReady = true;
                 renderPowerRankings();
+                loadYearOverYear();
                 renderPlayoffs();
                 renderShogunateMap().then(() => { renderPlayoffs(); renderCommishRecap(); });
                 renderCommishRecap();
@@ -8025,6 +8062,177 @@
                 ${board}
                 ${cards ? `<h3 class="roster-group-title" style="margin-top: 26px;">Biggest Wins So Far</h3><ol class="report-list">${cards}</ol>` : ''}
                 <p class="race-footnote">Points only count in weeks a player was in his new team's starting lineup. Draft picks don't score until they become players, so "Net value now" uses FantasyCalc's current dynasty values to show the long-term picture.</p>
+            `;
+        }
+
+        // ==================== YEAR OVER YEAR ====================
+        //
+        // Dynasty points each team earned this season against last season, where the difference came from, how far
+        // it moved them on the leaderboard, and how much of their scoring came from players added since last season began.
+
+        let yoySeason = null;   // season being compared with the one before it (null = latest)
+        let yoyMoves = null;    // { players, txLists } once loaded, for names and how each player arrived
+
+        const yoyNum = n => (Math.round(n * 10) / 10).toLocaleString(undefined, { maximumFractionDigits: 1 });
+        const yoySigned = n => (Math.abs(n) < 0.05 ? '0' : `${n > 0 ? '+' : '−'}${yoyNum(Math.abs(n))}`);
+
+        function yoySeasons() {
+            const played = lastSeasonMeta.filter(m => lastLeaderboard.some(e => e.breakdown.bySeason?.[m.season]?.wins > 0)).map(m => m.season);
+            return played.filter(s => played.includes(s - 1));
+        }
+
+        function yearOverYear(season) {
+            const seasons = yoySeasons();
+            if (!seasons.length) return null;
+            const to = seasons.includes(season) ? season : seasons[seasons.length - 1];
+            const from = to - 1;
+            const entryOf = s => leagueArchive.find(e => e.season === s);
+            const meta = lastSeasonMeta.find(m => m.season === to);
+            // Mid-season, compare with the same point last year so a half-played season isn't up against a full one
+            const throughWeek = !meta.complete && meta.weeksPlayed < meta.regularWeeks ? meta.weeksPlayed : null;
+            const blank = { wins: 0, highScores: 0, playoffBerths: 0, championshipAppearances: 0, titles: 0 };
+
+            const regular = {};
+            [from, to].forEach(s => { regular[s] = seasonGames(entryOf(s), { regularOnly: true }).filter(g => throughWeek == null || g.week <= throughWeek); });
+            const partial = {};
+            if (throughWeek != null) {
+                const tops = {};
+                regular[from].forEach(g => { tops[g.week] = Math.max(tops[g.week] || 0, g.a.points, g.b.points); });
+                regular[from].forEach(g => [[g.a, g.b], [g.b, g.a]].forEach(([mine, opp]) => {
+                    const c = partial[mine.userId] = partial[mine.userId] || { ...blank };
+                    if (mine.points > opp.points) c.wins++;
+                    if (mine.points === tops[g.week]) c.highScores++;
+                }));
+            }
+            const ppg = (s, id) => {
+                const pts = regular[s].flatMap(g => [g.a, g.b]).filter(x => x.userId === id).map(x => x.points);
+                return pts.length ? pts.reduce((a, b) => a + b, 0) / pts.length : null;
+            };
+            // Leaderboard place counting every season of this pot through a given year (ties share a place)
+            const runningTotal = (e, through) => Object.entries(e.breakdown.bySeason || {}).reduce((sum, [s, c]) => sum + (Number(s) <= through ? scoreCounts(c) : 0), 0);
+            const place = (e, through) => 1 + lastLeaderboard.filter(x => runningTotal(x, through) > runningTotal(e, through) + 1e-9).length;
+
+            const teams = lastLeaderboard.filter(e => [from, to].every(s => entryOf(s).rosters.some(r => r.owner_id === e.userId))).map(e => {
+                const c1 = e.breakdown.bySeason[to] || blank;
+                const c0 = (throughWeek != null ? partial[e.userId] : e.breakdown.bySeason[from]) || blank;
+                const before = scoreCounts(c0), after = scoreCounts(c1);
+                return {
+                    userId: e.userId, teamName: e.teamName, avatar: e.avatar, before, after, diff: after - before,
+                    parts: [
+                        ['Wins', (c1.wins - c0.wins) * SCORING.regularSeasonWin],
+                        ['High scores', (c1.highScores - c0.highScores) * SCORING.highestWeeklyScore],
+                        ['Playoffs', postseasonPoints(c1) - postseasonPoints(c0)]
+                    ].filter(([, v]) => Math.abs(v) > 0.01),
+                    ppgBefore: ppg(from, e.userId), ppgAfter: ppg(to, e.userId),
+                    rankBefore: place(e, from), rankAfter: place(e, to),
+                    newcomers: yoyNewcomers(e.userId, entryOf(from), entryOf(to))
+                };
+            }).sort((a, b) => b.diff - a.diff || b.after - a.after);
+            return { from, to, throughWeek, complete: meta.complete, seasons, teams };
+        }
+
+        // Regular-season starting points from players added since last season kicked off (in-season moves both years,
+        // offseason trades and the draft)
+        function yoyNewcomers(userId, prev, curr) {
+            const rosterIn = entry => entry.rosters.find(r => r.owner_id === userId)?.roster_id;
+            const r0 = rosterIn(prev), r1 = rosterIn(curr);
+            const opening = [...prev.matchups].sort((a, b) => a.week - b.week)
+                .map(w => w.matchups?.find(m => m.roster_id === r0)).find(m => m?.players?.length);
+            if (!opening) return null;
+            const kept = new Set(opening.players);
+            const scored = {};
+            let total = 0;
+            curr.matchups.forEach(({ week, matchups }) => {
+                if (week >= curr.playoffWeekStart || week > curr.lastFinishedWeek) return;
+                const m = matchups?.find(x => x.roster_id === r1);
+                (m?.starters || []).forEach((id, i) => {
+                    if (!id || id === '0') return;
+                    const pts = m.starters_points?.[i] || 0;
+                    total += pts;
+                    if (!kept.has(id)) scored[id] = (scored[id] || 0) + pts;
+                });
+            });
+            if (total <= 0) return null;
+            const points = Object.values(scored).reduce((a, b) => a + b, 0);
+            const top = Object.entries(scored).sort((a, b) => b[1] - a[1]).slice(0, 3).filter(([, pts]) => pts > 0)
+                .map(([id, pts]) => ({ id, points: pts, how: yoyArrival(id, [[prev, r0], [curr, r1]]) }));
+            return { points, share: points / total * 100, top };
+        }
+
+        // How a player joined: the last transaction that added them to this roster, otherwise the draft
+        function yoyArrival(playerId, stops) {
+            if (!yoyMoves) return '';
+            const adds = stops.flatMap(([entry, rosterId]) => (yoyMoves.txLists[leagueArchive.indexOf(entry)] || [])
+                .filter(t => t.status === 'complete' && t.adds?.[playerId] === rosterId)).sort((a, b) => b.created - a.created);
+            return !adds.length ? 'draft' : { trade: 'trade', waiver: 'waivers', free_agent: 'free agent' }[adds[0].type] || 'added';
+        }
+
+        async function loadYearOverYear() {
+            renderYearOverYear();
+            if (yoyMoves || !yoySeasons().length) return;
+            const leagueId = sessionStorage.getItem('leagueId');
+            try {
+                const [players, txLists] = await Promise.all([
+                    getSleeperPlayers(),
+                    Promise.all(leagueArchive.map(e => fetchSleeperTransactions(e.league.league_id)))
+                ]);
+                if (sessionStorage.getItem('leagueId') !== leagueId) return;
+                yoyMoves = { players, txLists };
+                renderYearOverYear();
+            } catch (error) {
+                console.error('Year over year (moves) error:', error);   // the points comparison still shows
+            }
+        }
+
+        function renderYearOverYear() {
+            const section = document.getElementById('yoySection');
+            const content = document.getElementById('yoyContent');
+            if (!section || !content) return;
+            const yoy = yearOverYear(yoySeason);
+            if (!yoy || !yoy.teams.length) { section.hidden = true; return; }
+            section.hidden = false;
+            const me = JSON.parse(sessionStorage.getItem('sleeperUser') || '{}').user_id;
+            const max = Math.max(...yoy.teams.flatMap(t => [t.before, t.after]), 1);
+            const tone = n => (n > 0.05 ? 'up' : n < -0.05 ? 'down' : '');
+            const playerName = id => {
+                const p = yoyMoves?.players?.[id];
+                return p?.first_name ? `${p.first_name} ${p.last_name}` : isNaN(id) ? `${id} D/ST` : id;
+            };
+            const riser = yoy.teams[0];
+            const climber = [...yoy.teams].sort((a, b) => (b.rankBefore - b.rankAfter) - (a.rankBefore - a.rankAfter))[0];
+            const climbed = climber.rankBefore - climber.rankAfter;
+            const lead = [
+                riser.diff > 0 ? `<strong>${escapeHTML(riser.teamName)}</strong> improved the most, earning ${yoyNum(riser.diff)} more points than in ${yoy.from}.` : '',
+                climbed > 0 ? `${climber === riser ? 'They also made the biggest climb' : `<strong>${escapeHTML(climber.teamName)}</strong> made the biggest climb`} on the leaderboard, from ${ordinal(climber.rankBefore)} to ${ordinal(climber.rankAfter)}.` : ''
+            ].filter(Boolean).join(' ');
+
+            const rows = yoy.teams.map(t => {
+                const move = t.rankBefore - t.rankAfter;
+                const n = t.newcomers;
+                return `
+                    <li class="yoy-row ${t.userId === me ? 'is-you' : ''}">
+                        <div class="yoy-team">
+                            ${avatarImg(t.avatar)}
+                            <span class="yoy-name">${escapeHTML(t.teamName)}<small>${move ? `<span class="yoy-${move > 0 ? 'up' : 'down'}">${move > 0 ? '▲' : '▼'}${Math.abs(move)}</span> ${ordinal(t.rankBefore)} → ${ordinal(t.rankAfter)} overall` : `Still ${ordinal(t.rankAfter)} overall`}</small></span>
+                        </div>
+                        <div class="yoy-bars">
+                            ${[[yoy.from, t.before, 'was'], [yoy.to, t.after, 'now']].map(([year, pts, cls]) => `
+                                <div class="yoy-bar"><span class="yoy-year">${year}</span><span class="yoy-track"><span class="yoy-fill ${cls}" style="width: ${(pts / max * 100).toFixed(1)}%"></span></span><span class="yoy-pts">${yoyNum(pts)}</span></div>`).join('')}
+                        </div>
+                        <strong class="yoy-diff yoy-${tone(t.diff)}">${yoySigned(t.diff)}</strong>
+                        <div class="yoy-why">
+                            <div>${t.parts.map(([label, v]) => `<span class="yoy-part">${label} <b class="yoy-${tone(v)}">${yoySigned(v)}</b></span>`).join('') || '<span class="yoy-part">Same results as last season</span>'}${t.ppgBefore != null && t.ppgAfter != null ? `<span class="yoy-part">Scoring ${t.ppgBefore.toFixed(1)} → ${t.ppgAfter.toFixed(1)} a week</span>` : ''}</div>
+                            ${n && yoyMoves ? `<div><span class="yoy-part"><b>${Math.round(n.share)}%</b> of ${yoy.to} starting points from new players</span>${n.top.map(p => `<span class="yoy-part">${escapeHTML(playerName(p.id))} <b>${p.points.toFixed(0)} pts</b>${p.how ? ` <i>${p.how}</i>` : ''}</span>`).join('')}</div>` : ''}
+                        </div>
+                    </li>`;
+            }).join('');
+
+            content.innerHTML = `
+                <p class="section-note">Dynasty points earned in ${yoy.to}${yoy.throughWeek != null ? ` through week ${yoy.throughWeek}, against the same point in ${yoy.from}` : ` against ${yoy.from}`}. ${lead}</p>
+                ${yoy.seasons.length > 1 ? `<label class="yoy-pick">Compare <select onchange="yoySeason = Number(this.value); renderYearOverYear()">${yoy.seasons.map(s => `<option value="${s}" ${s === yoy.to ? 'selected' : ''}>${s - 1} to ${s}</option>`).join('')}</select></label>` : ''}
+                <ol class="yoy-list">${rows}</ol>
+                <div class="share-row">${shareButton('yoy')}</div>
+                <p class="race-footnote">${!yoy.complete && yoy.throughWeek == null ? `The ${yoy.to} playoffs aren't finished, so more points could still be added. ` : ''}"Overall" is a team's place on the dynasty leaderboard after each season. New players joined after week 1 of ${yoy.from}, so moves from both seasons count. Their points are from ${yoy.to} regular-season weeks they started, and the label shows how they joined the team.</p>
             `;
         }
 
@@ -12678,7 +12886,7 @@
         async function cardFonts() {
             await Promise.all([
                 `800 76px ${CARD.display}`, `700 34px ${CARD.display}`, `500 28px ${CARD.body}`, `700 28px ${CARD.body}`, `48px ${CARD.brush}`
-            ].map(font => document.fonts.load(font, '武士道将軍覇討商門大日本京江坂令戦勝 Ag 0123')).concat(document.fonts.ready)).catch(() => {});
+            ].map(font => document.fonts.load(font, '武士道将軍覇討商門大日本京江坂令戦勝昇 Ag 0123')).concat(document.fonts.ready)).catch(() => {});
         }
         
         function roundRectPath(ctx, x, y, w, h, r) {
@@ -13270,6 +13478,18 @@
                     }) }]
                 };
             }
+            if (type === 'yoy') {
+                const yoy = yearOverYear(yoySeason);
+                if (!yoy) return null;
+                return {
+                    eyebrow: `Bushidō Bowl · ${yoy.from} to ${yoy.to}`, title: 'Year Over Year', stamp: '昇', sizes: ['story'],
+                    blocks: [{ type: 'rows', rowHeight: 88, rows: yoy.teams.map(t => ({
+                        avatar: t.avatar, name: t.teamName,
+                        sub: `${yoyNum(t.before)} → ${yoyNum(t.after)} points · ${t.rankBefore === t.rankAfter ? `still ${ordinal(t.rankAfter)}` : `${ordinal(t.rankBefore)} → ${ordinal(t.rankAfter)}`} overall`,
+                        right: yoySigned(t.diff), rightColor: t.diff > 0 ? CARD.matsu : t.diff < 0 ? CARD.shu : CARD.soft, highlight: t.userId === me
+                    })) }]
+                };
+            }
             if (type === 'path') {
                 const path = pathToPot(arg);
                 if (!path) return null;
@@ -13538,6 +13758,7 @@
             [/^Badge Hall$/, 'Badge Hall'],
             [/^Shogunate Map$/, 'Shogunate Map'],
             [/^Dynasty Leaderboard$/, 'Leaderboard'],
+            [/^Year Over Year$/, 'Year Over Year'],
             [/^The Road to/, 'Overview'],
             [/^Pot Odds$/, 'Pot Odds'],
             [/^Path to the Pot$/, 'Path to the Pot'],
