@@ -15,7 +15,7 @@
     <meta property="og:title" content="Bushidō Bowl">
     <meta property="og:description" content="The Bushidō Bowl dynasty league: leaderboard, pot race, playoffs, trades and the War Room.">
     <meta property="og:url" content="https://bushidobowl.org/">
-    <meta property="og:image" content="https://bushidobowl.org/assets/link-preview.jpg">
+    <meta property="og:image" content="https://bushidobowl.org/assets/link-preview.jpg?v=2">
     <meta property="og:image:type" content="image/jpeg">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
@@ -4702,7 +4702,7 @@
             <button type="button" class="buddy-close" onclick="hideValueBuddy()" aria-label="Close">✕</button>
             <p id="buddyLine"></p>
         </div>
-        <img src="assets/value-buddy.png" alt="Cartoon samurai in sunglasses holding a beer" class="buddy-img" width="348" height="520" onclick="showValueBuddy(true)" title="Tap for another take">
+        <img src="assets/value-buddy.webp" alt="Cartoon samurai in sunglasses holding a beer" class="buddy-img" width="348" height="558" onclick="showValueBuddy(true)" title="Tap for another take">
     </div>
 
     <script>
@@ -13044,8 +13044,8 @@
         
         // The Value Changes samurai at the bottom of a card with a speech bubble (takes that space away from the blocks)
         async function drawCardBuddy(ctx, box, quote) {
-            const img = await cardImage('assets/value-buddy.png');
-            const h = 172, w = Math.round(h * 348 / 520);
+            const img = await cardImage('assets/value-buddy.webp');
+            const h = 172, w = Math.round(h * 348 / 558);
             const floor = box.bottom + 6;
             box.bottom -= h + 18;
             if (img) ctx.drawImage(img, box.left - 6, floor - h, w, h);
